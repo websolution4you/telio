@@ -1213,6 +1213,7 @@ export async function fetchSeriesBookingsAction(recurringGroupId: string): Promi
                 .select("id, court_id, start_at, end_at, status, customer_name, customer_phone, price_eur, notes")
                 .eq("tenant_id", TENANT_ID)
                 .eq("user_id", caller.userId)
+                .ilike("notes", `%${recurringGroupId}%`)
                 .order("start_at", { ascending: true });
 
             if (error) throw error;
@@ -1234,6 +1235,7 @@ export async function fetchSeriesBookingsAction(recurringGroupId: string): Promi
                     .select("id, court_id, start_at, end_at, status, customer_name, notes")
                     .eq("tenant_id", TENANT_ID)
                     .eq("status", "blocked")
+                    .ilike("notes", `%${recurringGroupId}%`)
                     .order("start_at", { ascending: true });
 
                 if (adminBlockErr) throw adminBlockErr;
@@ -1260,6 +1262,7 @@ export async function fetchSeriesBookingsAction(recurringGroupId: string): Promi
             .from("bookings")
             .select("id, court_id, start_at, end_at, status, customer_name, customer_phone, user_id, price_eur, notes")
             .eq("tenant_id", TENANT_ID)
+            .ilike("notes", `%${recurringGroupId}%`)
             .order("start_at", { ascending: true });
 
         if (error) throw error;
@@ -1405,6 +1408,7 @@ export async function deleteBookingAction(id: string, deleteEntireSeries = false
                 .select("id, user_id, notes, start_at, status")
                 .eq("tenant_id", TENANT_ID)
                 .neq("status", "cancelled")
+                .ilike("notes", `%${targetRecurringGroupId}%`)
                 .gte("start_at", booking.start_at);
 
             if (!isCallerAdmin) {
