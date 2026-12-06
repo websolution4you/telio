@@ -11,7 +11,6 @@ import {
   Clock,
   Copy,
   ExternalLink,
-  MapPin,
   Phone,
   PhoneCall,
   RefreshCw,
@@ -310,24 +309,13 @@ export default function AutoservisOravecDashboard({
       {/* 1. TOP CRIMSON BAR (#DE0024 from autoservisoravec.sk) */}
       <div className="bg-[#DE0024] text-white text-xs font-medium">
         <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8 py-2 flex flex-col sm:flex-row items-center justify-between gap-1.5 sm:gap-4">
-          <div className="flex items-center gap-2 text-center sm:text-left">
-            <MapPin className="h-3.5 w-3.5 shrink-0 opacity-90" />
-            <span>
-              Autoservis Oravec s.r.o. • Ľudovíta Štúra 700/130, 922 07 Veľké Kostoľany
-            </span>
+          <div className="text-center sm:text-left font-semibold tracking-wide">
+            Klientsky portál • Autoservis Oravec
           </div>
-          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
-            <a
-              href="tel:+421911933996"
-              className="inline-flex items-center gap-1.5 hover:underline tabular-nums font-semibold"
-            >
-              <Phone className="h-3 w-3" />
-              <span>+421 911 933 996</span>
-            </a>
-            <span className="hidden sm:inline opacity-60">|</span>
+          <div className="flex items-center justify-center">
             <span className="inline-flex items-center gap-1.5 bg-black/20 px-2.5 py-0.5 rounded-full text-[11px] font-semibold">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-300 animate-pulse" />
-              Asistent aktívny: Po–Pi po 17:00 &amp; Víkend
+              Hovory prijaté mimo otváracích hodín
             </span>
           </div>
         </div>
@@ -352,7 +340,7 @@ export default function AutoservisOravecDashboard({
                 Autoservis Oravec
               </h1>
               <p className="text-xs text-zinc-500 mt-0.5">
-                &bdquo;Váš partner pre bezproblémový servis&ldquo; • Prehľad hlasového asistenta
+                Prehľad hovorov počas zatvoreného servisu
               </p>
             </div>
           </div>
@@ -369,12 +357,12 @@ export default function AutoservisOravecDashboard({
             </button>
 
             <a
-              href="https://www.autoservisoravec.sk/online-rezervacia/"
+              href="https://www.autoservisoravec.sk/"
               target="_blank"
               rel="noreferrer"
               className="font-oravec-heading inline-flex items-center gap-1.5 rounded-lg bg-[#18181B] px-4 py-2 text-xs font-semibold uppercase tracking-wider text-white transition hover:bg-[#DE0024]"
             >
-              <span>Web &amp; Online rezervácia</span>
+              <span>Stránka servisu</span>
               <ExternalLink className="h-3.5 w-3.5" />
             </a>
           </div>
@@ -841,10 +829,7 @@ export default function AutoservisOravecDashboard({
         <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
           <div className="text-center sm:text-left">
             <p className="font-oravec-heading font-bold text-white uppercase tracking-wider">
-              Autoservis Oravec s.r.o.
-            </p>
-            <p className="mt-0.5 text-zinc-400">
-              Ľudovíta Štúra 700/130, 922 07 Veľké Kostoľany • Otváracie hodiny: Po–Pi 8:00–16:30, So 8:00–12:00
+              Autoservis Oravec s.r.o. • Prehľad hlasového asistenta
             </p>
           </div>
 
