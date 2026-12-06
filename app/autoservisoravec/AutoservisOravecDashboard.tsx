@@ -414,12 +414,11 @@ export default function AutoservisOravecDashboard({
             <Sparkles className="h-4 w-4 text-[#DE0024] shrink-0" />
             <span>
               {data.isSampleData ? (
-                <>
-                  Zobrazujú sa <strong className="text-zinc-900">ukážkové dáta</strong> pre náhľad
-                  klienta — rozhranie je pripravené na priame napojenie dát z Cartesie.
-                </>
+                <strong className="text-zinc-900">
+                  Ukážka, ako to bude vyzerať v produkčnej verzii
+                </strong>
               ) : (
-                <>Dáta sú synchronizované z hlasového asistenta Cartesia.</>
+                <>Prehľad hovorov hlasového asistenta</>
               )}
             </span>
           </div>
@@ -771,7 +770,7 @@ export default function AutoservisOravecDashboard({
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Hľadať číslo alebo kľúčové slovo..."
+                  placeholder="Hľadať podľa telefónneho čísla..."
                   className="w-full rounded-lg border border-zinc-200 bg-zinc-50 pl-9 pr-8 py-2 text-xs text-zinc-900 placeholder:text-zinc-400 focus:border-[#DE0024] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#DE0024]/15"
                 />
                 {searchQuery && (
@@ -819,7 +818,6 @@ export default function AutoservisOravecDashboard({
                       <th className="px-5 py-3.5 whitespace-nowrap">Dátum a čas</th>
                       <th className="px-4 py-3.5 whitespace-nowrap">Časové okno</th>
                       <th className="px-4 py-3.5 whitespace-nowrap">Číslo volajúceho</th>
-                      <th className="px-4 py-3.5">Zhrnutie hovoru</th>
                       <th className="px-4 py-3.5 text-center whitespace-nowrap">Trvanie</th>
                       <th className="px-4 py-3.5 text-center whitespace-nowrap">Stav</th>
                       <th className="px-5 py-3.5 text-right whitespace-nowrap">Detail</th>
@@ -865,12 +863,6 @@ export default function AutoservisOravecDashboard({
                             </span>
                           </td>
 
-                          <td className="px-4 py-4 max-w-[380px]">
-                            <p className="truncate text-zinc-600 text-xs sm:text-sm">
-                              {call.summary}
-                            </p>
-                          </td>
-
                           <td className="px-4 py-4 text-center whitespace-nowrap">
                             <span className="inline-flex items-center gap-1 rounded-md bg-zinc-100 px-2 py-1 text-xs font-semibold text-zinc-700 tabular-nums">
                               <Clock className="h-3 w-3 text-zinc-400" />
@@ -910,8 +902,8 @@ export default function AutoservisOravecDashboard({
                       className="w-full text-left p-4 hover:bg-zinc-50 active:bg-zinc-100 transition cursor-pointer space-y-2.5"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-bold text-sm text-[#111113] tabular-nums">
-                          {call.callerNumber}
+                        <span className="tabular-nums text-xs font-medium text-zinc-600">
+                          {formatFullDateSk(dateKey)}, {formatTimeSk(call.startedAt)}
                         </span>
                         <span className="inline-flex items-center gap-1 rounded-full bg-[#DCFCE7] px-2 py-0.5 text-[11px] font-bold text-[#15803D]">
                           <CheckCircle2 className="h-3 w-3" />
@@ -919,28 +911,25 @@ export default function AutoservisOravecDashboard({
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-2 flex-wrap text-xs text-zinc-500">
-                        <span className="tabular-nums font-medium text-zinc-700">
-                          {formatFullDateSk(dateKey)}, {formatTimeSk(call.startedAt)}
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-sm text-[#111113] tabular-nums">
+                          {call.callerNumber}
                         </span>
-                        <span>•</span>
-                        <span className="tabular-nums font-semibold">
-                          {formatDurationCompact(call.durationSec)}
-                        </span>
-                        {call.windowType === "vikend" ? (
-                          <span className="rounded-full bg-[#FEF2F2] px-2 py-0.5 text-[10px] font-bold text-[#DE0024]">
-                            Víkend
+                        <div className="flex items-center gap-2">
+                          <span className="tabular-nums text-xs font-semibold text-zinc-600">
+                            {formatDurationCompact(call.durationSec)}
                           </span>
-                        ) : (
-                          <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] font-bold text-zinc-700">
-                            Po 17:00
-                          </span>
-                        )}
+                          {call.windowType === "vikend" ? (
+                            <span className="rounded-full bg-[#FEF2F2] px-2 py-0.5 text-[10px] font-bold text-[#DE0024]">
+                              Víkend
+                            </span>
+                          ) : (
+                            <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] font-bold text-zinc-700">
+                              Po 17:00
+                            </span>
+                          )}
+                        </div>
                       </div>
-
-                      <p className="text-xs text-zinc-600 line-clamp-2 leading-relaxed">
-                        {call.summary}
-                      </p>
                     </button>
                   );
                 })}
@@ -963,9 +952,7 @@ export default function AutoservisOravecDashboard({
           </div>
 
           <div className="text-center sm:text-right text-[11px] text-zinc-500">
-            {data.isSampleData
-              ? "Ukážkové dáta — pripravené na prepojenie s Cartesia API"
-              : "Prehľad hovorov hlasového asistenta"}
+            © 2026 Autoservis Oravec s.r.o.
           </div>
         </div>
       </footer>
