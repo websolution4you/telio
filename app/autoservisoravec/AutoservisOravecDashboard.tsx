@@ -19,14 +19,12 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import type { CallWindowType, OravecCallItem, OravecDashboardResponse } from "./types";
+import type { OravecCallItem, OravecDashboardResponse } from "./types";
 
 interface Props {
   initialData: OravecDashboardResponse;
   headingFontVariableClass: string;
 }
-
-type WindowFilter = "all" | "selected_day" | CallWindowType;
 
 function getDateKey(iso: string): string {
   // Extract local YYYY-MM-DD directly from ISO string when timezone offset is present,
@@ -131,10 +129,9 @@ export default function AutoservisOravecDashboard({
     }, getDateKey(initialData.calls[0].startedAt));
   }, [initialData]);
 
-  // Day focused in the daily KPI header; null filter below means show all calls
+  // Day focused in the daily KPI header; false means show all calls
   const [focusedDay, setFocusedDay] = useState<string>(defaultLatestDate);
   const [filterToSelectedDay, setFilterToSelectedDay] = useState<boolean>(false);
-  const [windowFilter, setWindowFilter] = useState<WindowFilter>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
 
   const [selectedCall, setSelectedCall] = useState<OravecCallItem | null>(null);
@@ -200,14 +197,6 @@ export default function AutoservisOravecDashboard({
     limitSeconds > 0 ? Math.min(100, Math.round((totalUsedSeconds / limitSeconds) * 100)) : 0;
 
   const totalCallsCount = calls.length;
-  const afterHoursCount = useMemo(
-    () => calls.filter((c) => c.windowType === "po_17").length,
-    [calls]
-  );
-  const weekendCount = useMemo(
-    () => calls.filter((c) => c.windowType === "vikend").length,
-    [calls]
-  );
   const avgDurationSec = totalCallsCount > 0 ? Math.round(totalUsedSeconds / totalCallsCount) : 0;
 
   // Group calls by YYYY-MM-DD
@@ -247,8 +236,6 @@ export default function AutoservisOravecDashboard({
 
   const focusedDayCalls = callsByDate.get(focusedDay) ?? [];
   const focusedDaySeconds = focusedDayCalls.reduce((sum, c) => sum + c.durationSec, 0);
-  const focusedDayPo17 = focusedDayCalls.filter((c) => c.windowType === "po_17").length;
-  const focusedDayWeekend = focusedDayCalls.filter((c) => c.windowType === "vikend").length;
 
   const filteredCalls = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -257,13 +244,7 @@ export default function AutoservisOravecDashboard({
     return calls.filter((call) => {
       const callDate = getDateKey(call.startedAt);
 
-      if ((filterToSelectedDay || windowFilter === "selected_day") && callDate !== focusedDay) {
-        return false;
-      }
-      if (windowFilter === "po_17" && call.windowType !== "po_17") {
-        return false;
-      }
-      if (windowFilter === "vikend" && call.windowType !== "vikend") {
+      if (filterToSelectedDay && callDate !== focusedDay) {
         return false;
       }
 
@@ -279,16 +260,14 @@ export default function AutoservisOravecDashboard({
 
       return true;
     });
-  }, [calls, filterToSelectedDay, focusedDay, searchQuery, windowFilter]);
+  }, [calls, filterToSelectedDay, focusedDay, searchQuery]);
 
   const handleBarClick = (dateKey: string) => {
     if (filterToSelectedDay && focusedDay === dateKey) {
       setFilterToSelectedDay(false);
-      if (windowFilter === "selected_day") setWindowFilter("all");
     } else {
       setFocusedDay(dateKey);
       setFilterToSelectedDay(true);
-      setWindowFilter("selected_day");
     }
   };
 
@@ -296,14 +275,10 @@ export default function AutoservisOravecDashboard({
     if (!newDate) return;
     setFocusedDay(newDate);
     setFilterToSelectedDay(true);
-    setWindowFilter("selected_day");
   };
 
   const resetDayFilter = () => {
     setFilterToSelectedDay(false);
-    if (windowFilter === "selected_day") {
-      setWindowFilter("all");
-    }
   };
 
   return (
@@ -501,8 +476,8 @@ export default function AutoservisOravecDashboard({
                 </div>
               </div>
 
-              {/* Bottom 4 compact metrics */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-5 border-t border-white/10">
+              {/* Bottom 3 compact metrics */}
+              <div className="grid grid-cols-3 gap-3 pt-5 border-t border-white/10">
                 <div className="rounded-xl bg-[#232327] p-3 border border-white/5">
                   <span className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
                     Hovory spolu
@@ -513,23 +488,15 @@ export default function AutoservisOravecDashboard({
                 </div>
                 <div className="rounded-xl bg-[#232327] p-3 border border-white/5">
                   <span className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-                    Po 17:00
+                    Prevolaný čas
                   </span>
                   <span className="mt-1 block text-xl font-bold text-white tabular-nums">
-                    {afterHoursCount}
+                    {formatDurationCompact(totalUsedSeconds)}
                   </span>
                 </div>
                 <div className="rounded-xl bg-[#232327] p-3 border border-white/5">
                   <span className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-                    Cez víkend
-                  </span>
-                  <span className="mt-1 block text-xl font-bold text-[#ff4d6a] tabular-nums">
-                    {weekendCount}
-                  </span>
-                </div>
-                <div className="rounded-xl bg-[#232327] p-3 border border-white/5">
-                  <span className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-                    Priemer
+                    Priemerný hovor
                   </span>
                   <span className="mt-1 block text-xl font-bold text-white tabular-nums">
                     {formatDurationCompact(avgDurationSec)}
@@ -577,29 +544,16 @@ export default function AutoservisOravecDashboard({
             </div>
 
             {/* Highlighted Day KPI Row */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl border border-zinc-200/80 bg-[#F8F9FA] px-4 py-3.5">
-              <div>
-                <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
-                  Zvolený deň: {formatFullDateSk(focusedDay)}
+            <div className="rounded-xl border border-zinc-200/80 bg-[#F8F9FA] px-4 py-3.5">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+                Zvolený deň: {formatFullDateSk(focusedDay)}
+              </span>
+              <div className="mt-1 flex items-baseline gap-3 flex-wrap">
+                <span className="text-2xl sm:text-3xl font-extrabold text-[#111113] tabular-nums">
+                  {formatCallerCountSk(focusedDayCalls.length)}
                 </span>
-                <div className="mt-1 flex items-baseline gap-3 flex-wrap">
-                  <span className="text-2xl sm:text-3xl font-extrabold text-[#111113] tabular-nums">
-                    {formatCallerCountSk(focusedDayCalls.length)}
-                  </span>
-                  <span className="text-xs font-semibold text-zinc-500 tabular-nums">
-                    ({formatDurationCompact(focusedDaySeconds)} v tento deň)
-                  </span>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3 py-1 text-xs font-semibold text-zinc-700 tabular-nums">
-                  <span className="h-2 w-2 rounded-full bg-zinc-700" />
-                  Po 17:00: {focusedDayPo17}
-                </span>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#DE0024]/25 bg-[#FEF2F2] px-3 py-1 text-xs font-semibold text-[#DE0024] tabular-nums">
-                  <span className="h-2 w-2 rounded-full bg-[#DE0024]" />
-                  Víkend: {focusedDayWeekend}
+                <span className="text-xs font-semibold text-zinc-500 tabular-nums">
+                  ({formatDurationCompact(focusedDaySeconds)} v tento deň)
                 </span>
               </div>
             </div>
@@ -707,10 +661,9 @@ export default function AutoservisOravecDashboard({
                   type="button"
                   onClick={() => {
                     setFilterToSelectedDay(false);
-                    setWindowFilter("all");
                   }}
                   className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
-                    !filterToSelectedDay && windowFilter === "all"
+                    !filterToSelectedDay
                       ? "bg-[#18181B] text-white"
                       : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200"
                   }`}
@@ -722,45 +675,14 @@ export default function AutoservisOravecDashboard({
                   type="button"
                   onClick={() => {
                     setFilterToSelectedDay(true);
-                    setWindowFilter("selected_day");
                   }}
                   className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
-                    filterToSelectedDay || windowFilter === "selected_day"
+                    filterToSelectedDay
                       ? "bg-[#DE0024] text-white"
                       : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200"
                   }`}
                 >
                   Zvolený deň ({formatDayMonth(focusedDay)}) • {focusedDayCalls.length}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setFilterToSelectedDay(false);
-                    setWindowFilter("po_17");
-                  }}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
-                    !filterToSelectedDay && windowFilter === "po_17"
-                      ? "bg-[#18181B] text-white"
-                      : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200"
-                  }`}
-                >
-                  Po 17:00 ({afterHoursCount})
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setFilterToSelectedDay(false);
-                    setWindowFilter("vikend");
-                  }}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition cursor-pointer ${
-                    !filterToSelectedDay && windowFilter === "vikend"
-                      ? "bg-[#DE0024] text-white"
-                      : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200"
-                  }`}
-                >
-                  Víkend ({weekendCount})
                 </button>
               </div>
 
@@ -800,7 +722,6 @@ export default function AutoservisOravecDashboard({
                 type="button"
                 onClick={() => {
                   setFilterToSelectedDay(false);
-                  setWindowFilter("all");
                   setSearchQuery("");
                 }}
                 className="mt-4 rounded-lg bg-[#18181B] px-4 py-2 text-xs font-semibold text-white hover:bg-[#DE0024] transition cursor-pointer"
@@ -816,7 +737,6 @@ export default function AutoservisOravecDashboard({
                   <thead className="bg-zinc-50 border-b border-zinc-200 text-[11px] font-bold uppercase tracking-wider text-zinc-500">
                     <tr>
                       <th className="px-5 py-3.5 whitespace-nowrap">Dátum a čas</th>
-                      <th className="px-4 py-3.5 whitespace-nowrap">Časové okno</th>
                       <th className="px-4 py-3.5 whitespace-nowrap">Číslo volajúceho</th>
                       <th className="px-4 py-3.5 text-center whitespace-nowrap">Trvanie</th>
                       <th className="px-4 py-3.5 text-center whitespace-nowrap">Stav</th>
@@ -843,18 +763,6 @@ export default function AutoservisOravecDashboard({
                             <div className="text-xs text-zinc-500 tabular-nums">
                               {formatTimeSk(call.startedAt)}
                             </div>
-                          </td>
-
-                          <td className="px-4 py-4 whitespace-nowrap">
-                            {call.windowType === "vikend" ? (
-                              <span className="inline-flex items-center rounded-full border border-[#DE0024]/25 bg-[#FEF2F2] px-2.5 py-0.5 text-[11px] font-bold text-[#DE0024]">
-                                Víkend
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center rounded-full border border-zinc-200 bg-zinc-100 px-2.5 py-0.5 text-[11px] font-bold text-zinc-700">
-                                Po 17:00
-                              </span>
-                            )}
                           </td>
 
                           <td className="px-4 py-4 whitespace-nowrap">
@@ -915,20 +823,9 @@ export default function AutoservisOravecDashboard({
                         <span className="font-bold text-sm text-[#111113] tabular-nums">
                           {call.callerNumber}
                         </span>
-                        <div className="flex items-center gap-2">
-                          <span className="tabular-nums text-xs font-semibold text-zinc-600">
-                            {formatDurationCompact(call.durationSec)}
-                          </span>
-                          {call.windowType === "vikend" ? (
-                            <span className="rounded-full bg-[#FEF2F2] px-2 py-0.5 text-[10px] font-bold text-[#DE0024]">
-                              Víkend
-                            </span>
-                          ) : (
-                            <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] font-bold text-zinc-700">
-                              Po 17:00
-                            </span>
-                          )}
-                        </div>
+                        <span className="tabular-nums text-xs font-semibold text-zinc-600">
+                          {formatDurationCompact(call.durationSec)}
+                        </span>
                       </div>
                     </button>
                   );
@@ -1003,21 +900,11 @@ export default function AutoservisOravecDashboard({
               <div className="flex-1 overflow-y-auto p-6 space-y-6">
                 {/* Status Row (inspired by Cartesia screenshot) */}
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div>
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-[#DCFCE7] px-3 py-1 text-xs font-bold text-[#15803D]">
                       <CheckCircle2 className="h-3.5 w-3.5" />
                       Dokončený
                     </span>
-
-                    {selectedCall.windowType === "vikend" ? (
-                      <span className="rounded-full border border-[#DE0024]/25 bg-[#FEF2F2] px-2.5 py-0.5 text-[11px] font-bold text-[#DE0024]">
-                        Víkend
-                      </span>
-                    ) : (
-                      <span className="rounded-full border border-zinc-200 bg-zinc-100 px-2.5 py-0.5 text-[11px] font-bold text-zinc-700">
-                        Po 17:00
-                      </span>
-                    )}
                   </div>
                   <p className="text-xs font-medium text-zinc-500">{selectedCall.endedReason}</p>
                 </div>
