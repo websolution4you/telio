@@ -864,7 +864,7 @@ export default function AutoservisOravecDashboard({
               className="relative z-10 w-full max-w-md bg-white h-full shadow-2xl border-l border-zinc-200 flex flex-col"
             >
               {/* Drawer Header */}
-              <div className="flex items-center justify-between border-b border-zinc-200 px-6 py-4">
+              <div className="relative flex items-center justify-center sm:justify-between border-b border-zinc-200 px-6 py-4">
                 <div className="flex items-center gap-2">
                   <span className="h-2.5 w-2.5 rounded-full bg-[#DE0024]" />
                   <h3 className="font-oravec-heading text-base font-bold uppercase tracking-wide text-[#111113]">
@@ -875,7 +875,7 @@ export default function AutoservisOravecDashboard({
                   type="button"
                   onClick={() => setSelectedCall(null)}
                   aria-label="Zavrieť detail hovoru"
-                  className="rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 transition cursor-pointer"
+                  className="absolute right-4 top-1/2 -translate-y-1/2 sm:static sm:translate-y-0 rounded-lg p-1.5 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 transition cursor-pointer"
                 >
                   <X className="h-5 w-5" />
                 </button>
@@ -884,7 +884,7 @@ export default function AutoservisOravecDashboard({
               {/* Drawer Body */}
               <div className="flex-1 overflow-y-auto p-6 space-y-6">
                 {/* Status Row (inspired by Cartesia screenshot) */}
-                <div className="space-y-2">
+                <div className="space-y-2 text-center sm:text-left">
                   <div>
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-[#DCFCE7] px-3 py-1 text-xs font-bold text-[#15803D]">
                       <CheckCircle2 className="h-3.5 w-3.5" />
@@ -895,7 +895,7 @@ export default function AutoservisOravecDashboard({
                 </div>
 
                 {/* Block 1: Číslo volajúceho */}
-                <div className="rounded-xl border border-zinc-200 bg-zinc-50/70 p-4 space-y-3">
+                <div className="rounded-xl border border-zinc-200 bg-zinc-50/70 p-4 space-y-3 text-center sm:text-left">
                   <span className="block text-[11px] font-bold uppercase tracking-wider text-zinc-500">
                     Číslo volajúceho
                   </span>
