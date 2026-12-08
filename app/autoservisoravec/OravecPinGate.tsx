@@ -246,6 +246,20 @@ export default function OravecPinGate({ configError }: Props) {
           </div>
         </div>
       </main>
+
+      <footer className="border-t-2 border-[#DE0024] bg-[#18181B] text-zinc-400">
+        <div className="mx-auto max-w-[1320px] px-4 sm:px-6 lg:px-8 py-4 text-center text-[11px]">
+          © 2026 Telio • Powered by{" "}
+          <a
+            href="https://www.teliolabs.sk"
+            target="_blank"
+            rel="noreferrer"
+            className="font-semibold text-white underline decoration-white/30 underline-offset-4 transition hover:text-[#DE0024] hover:decoration-[#DE0024]"
+          >
+            TelioLabs
+          </a>
+        </div>
+      </footer>
     </div>
   );
 }

@@ -928,8 +928,16 @@ export default function AutoservisOravecDashboard({
             </p>
           </div>
 
-          <div className="text-center sm:text-right text-[11px] text-zinc-500">
-            © 2026 Autoservis Oravec s.r.o.
+          <div className="text-center sm:text-right text-[11px] text-zinc-400">
+            © 2026 Telio • Powered by{" "}
+            <a
+              href="https://www.teliolabs.sk"
+              target="_blank"
+              rel="noreferrer"
+              className="font-semibold text-white underline decoration-white/30 underline-offset-4 transition hover:text-[#DE0024] hover:decoration-[#DE0024]"
+            >
+              TelioLabs
+            </a>
           </div>
         </div>
       </footer>
