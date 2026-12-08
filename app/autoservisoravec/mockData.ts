@@ -1,9 +1,21 @@
-import type { OravecCallItem, OravecPlanInfo } from "./types";
+import type { OravecBillingPeriodOption, OravecCallItem, OravecPlanInfo } from "./types";
+
+export const ORAVEC_SAMPLE_PERIODS: OravecBillingPeriodOption[] = [
+  {
+    key: "2026-11",
+    label: "08. 12. – 23. 12. 2026",
+    startIso: "2026-12-07T23:00:00.000Z",
+    endIso: "2026-12-23T23:00:00.000Z",
+    isCurrent: true,
+  },
+];
 
 export const ORAVEC_SAMPLE_PLAN: OravecPlanInfo = {
   packageName: "Mesačný balík hlasového asistenta",
-  periodLabel: "December 2026",
-  limitMinutes: 120,
+  periodKey: "2026-11",
+  periodLabel: "08. 12. – 23. 12. 2026",
+  isCurrentPeriod: true,
+  limitMinutes: 60,
 };
 
 const SCREENSHOT_SUMMARY =
@@ -17,7 +29,6 @@ export const ORAVEC_SAMPLE_CALLS: OravecCallItem[] = [
     durationSec: 64,
     status: "completed",
     endedReason: "Asistent ukončil hovor",
-    windowType: "vikend",
     summary: SCREENSHOT_SUMMARY,
   },
   {
@@ -27,7 +38,6 @@ export const ORAVEC_SAMPLE_CALLS: OravecCallItem[] = [
     durationSec: 78,
     status: "completed",
     endedReason: "Asistent ukončil hovor",
-    windowType: "vikend",
     summary: SCREENSHOT_SUMMARY,
   },
   {
@@ -37,7 +47,6 @@ export const ORAVEC_SAMPLE_CALLS: OravecCallItem[] = [
     durationSec: 86,
     status: "completed",
     endedReason: "Volajúci ukončil hovor",
-    windowType: "vikend",
     summary: SCREENSHOT_SUMMARY,
   },
   {
@@ -47,7 +56,6 @@ export const ORAVEC_SAMPLE_CALLS: OravecCallItem[] = [
     durationSec: 59,
     status: "completed",
     endedReason: "Asistent ukončil hovor",
-    windowType: "po_17",
     summary: SCREENSHOT_SUMMARY,
   },
   {
@@ -57,7 +65,6 @@ export const ORAVEC_SAMPLE_CALLS: OravecCallItem[] = [
     durationSec: 71,
     status: "completed",
     endedReason: "Asistent ukončil hovor",
-    windowType: "po_17",
     summary: SCREENSHOT_SUMMARY,
   },
   {
@@ -67,7 +74,6 @@ export const ORAVEC_SAMPLE_CALLS: OravecCallItem[] = [
     durationSec: 54,
     status: "completed",
     endedReason: "Volajúci ukončil hovor",
-    windowType: "po_17",
     summary: SCREENSHOT_SUMMARY,
   },
 ];

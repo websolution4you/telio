@@ -1,5 +1,3 @@
-export type CallWindowType = "po_17" | "vikend";
-
 export interface OravecCallItem {
   id: string;
   callerNumber: string;
@@ -7,13 +5,22 @@ export interface OravecCallItem {
   durationSec: number;
   status: "completed" | "ended";
   endedReason: string;
-  windowType: CallWindowType;
   summary: string;
+}
+
+export interface OravecBillingPeriodOption {
+  key: string;
+  label: string;
+  startIso: string;
+  endIso: string;
+  isCurrent: boolean;
 }
 
 export interface OravecPlanInfo {
   packageName: string;
+  periodKey: string;
   periodLabel: string;
+  isCurrentPeriod: boolean;
   limitMinutes: number;
   usedSeconds?: number;
 }
@@ -23,5 +30,7 @@ export interface OravecDashboardResponse {
   isSampleData: boolean;
   updatedAt: string;
   plan: OravecPlanInfo;
+  availablePeriods: OravecBillingPeriodOption[];
   calls: OravecCallItem[];
+  error?: string;
 }

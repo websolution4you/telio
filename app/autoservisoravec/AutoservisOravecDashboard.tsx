@@ -120,44 +120,92 @@ export default function AutoservisOravecDashboard({
   const [refreshing, setRefreshing] = useState(false);
   const [refreshError, setRefreshError] = useState<string | null>(null);
 
-  const defaultLatestDate = useMemo(() => {
-    if (!initialData.calls.length) return getDateKey(initialData.updatedAt);
-    return initialData.calls.reduce((latest, call) => {
-      const k = getDateKey(call.startedAt);
-      return k > latest ? k : latest;
-    }, getDateKey(initialData.calls[0].startedAt));
-  }, [initialData]);
+  const getDefaultFocusDate = useCallback((payload: OravecDashboardResponse) => {
+    if (payload.calls.length > 0) {
+      return payload.calls.reduce((latest, call) => {
+        const k = getDateKey(call.startedAt);
+        return k > latest ? k : latest;
+      }, getDateKey(payload.calls[0].startedAt));
+    }
+
+    const todayKey = getDateKey(new Date().toISOString());
+    const activePeriod =
+      payload.availablePeriods.find((p) => p.key === payload.plan.periodKey) ??
+      payload.availablePeriods[0];
+
+    if (!activePeriod) return todayKey;
+
+    const startKey = getDateKey(activePeriod.startIso);
+    const endExclusiveKey = getDateKey(activePeriod.endIso);
+    const endInclusiveKey = addDaysToDateKey(endExclusiveKey, -1);
+
+    if (todayKey < startKey) return startKey;
+    if (todayKey > endInclusiveKey) return endInclusiveKey;
+    return todayKey;
+  }, []);
+
+  const defaultLatestDate = useMemo(
+    () => getDefaultFocusDate(data),
+    [data, getDefaultFocusDate]
+  );
 
   // Day focused in the daily KPI header; false means show all calls
-  const [focusedDay, setFocusedDay] = useState<string>(defaultLatestDate);
+  const [focusedDay, setFocusedDay] = useState<string>(() => getDefaultFocusDate(initialData));
   const [filterToSelectedDay, setFilterToSelectedDay] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>("");
 
   const [selectedCall, setSelectedCall] = useState<OravecCallItem | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  const handleRefresh = useCallback(async () => {
-    setRefreshing(true);
-    setRefreshError(null);
-    try {
-      const res = await fetch("/api/autoservisoravec/calls", { cache: "no-store" });
-      if (!res.ok) {
-        throw new Error(`Chyba servera (${res.status})`);
-      }
-      const json: OravecDashboardResponse = await res.json();
-      if (json.success) {
+  const loadPeriod = useCallback(
+    async (periodKey: string, isManualRefresh: boolean) => {
+      setRefreshing(true);
+      setRefreshError(null);
+      try {
+        const qs = new URLSearchParams();
+        if (periodKey) qs.set("period", periodKey);
+        if (isManualRefresh) qs.set("refresh", "1");
+
+        const res = await fetch(`/api/autoservisoravec/calls?${qs.toString()}`, {
+          cache: "no-store",
+        });
+
+        if (res.status === 401) {
+          window.location.reload();
+          return;
+        }
+
+        const json = (await res.json()) as OravecDashboardResponse;
+        if (!res.ok || !json.success) {
+          throw new Error(json.error || `Chyba servera (${res.status})`);
+        }
+
         setData(json);
-      } else {
-        setRefreshError("Nepodarilo sa aktualizovať prehľad hovorov.");
+        setSelectedCall(null);
+        setFilterToSelectedDay(false);
+        setSearchQuery("");
+        setFocusedDay(getDefaultFocusDate(json));
+      } catch (err: unknown) {
+        const message =
+          err instanceof Error ? err.message : "Nepodarilo sa načítať aktuálne dáta.";
+        setRefreshError(message);
+      } finally {
+        setRefreshing(false);
       }
-    } catch (err: unknown) {
-      const message =
-        err instanceof Error ? err.message : "Nepodarilo sa načítať aktuálne dáta.";
-      setRefreshError(message);
-    } finally {
-      setRefreshing(false);
-    }
-  }, []);
+    },
+    [getDefaultFocusDate]
+  );
+
+  const handleRefresh = useCallback(() => {
+    void loadPeriod(data.plan.periodKey, true);
+  }, [data.plan.periodKey, loadPeriod]);
+
+  const handlePeriodChange = useCallback(
+    (nextPeriodKey: string) => {
+      void loadPeriod(nextPeriodKey, false);
+    },
+    [loadPeriod]
+  );
 
   useEffect(() => {
     if (!selectedCall) return;
@@ -371,24 +419,40 @@ export default function AutoservisOravecDashboard({
 
       {/* MAIN CONTENT */}
       <main className="mx-auto w-full max-w-[1320px] flex-1 px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 sm:space-y-8">
-        {/* Sample / Status Banner */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-white px-4 py-3 text-xs text-zinc-600 shadow-2xs text-center sm:text-left">
-          <div className="flex items-center justify-center sm:justify-start gap-2">
-            <Sparkles className="h-4 w-4 text-[#DE0024] shrink-0" />
-            <span>
-              {data.isSampleData ? (
+        {/* Sample Preview Banner (hidden in production with real data) */}
+        {data.isSampleData && (
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-white px-4 py-3 text-xs text-zinc-600 shadow-2xs text-center sm:text-left">
+            <div className="flex items-center justify-center sm:justify-start gap-2">
+              <Sparkles className="h-4 w-4 text-[#DE0024] shrink-0" />
+              <span>
                 <strong className="text-zinc-900">
                   Ukážka, ako to bude vyzerať v produkčnej verzii
                 </strong>
-              ) : (
-                <>Prehľad hovorov hlasového asistenta</>
-              )}
+              </span>
+            </div>
+            <span className="text-[11px] text-zinc-400 tabular-nums shrink-0">
+              Aktualizované: {formatFullDateTimeSk(data.updatedAt)}
             </span>
           </div>
-          <span className="text-[11px] text-zinc-400 tabular-nums shrink-0">
-            Aktualizované: {formatFullDateTimeSk(data.updatedAt)}
-          </span>
-        </div>
+        )}
+
+        {/* Past Billing Period Notice */}
+        {!plan.isCurrentPeriod && data.availablePeriods.length > 0 && (
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-2 rounded-xl border border-zinc-300 bg-white px-4 py-3 text-xs text-zinc-700 shadow-2xs text-center sm:text-left">
+            <span>
+              Zobrazujete uzavreté fakturačné obdobie{" "}
+              <strong className="text-zinc-950">{plan.periodLabel}</strong>
+            </span>
+            <button
+              type="button"
+              onClick={() => handlePeriodChange(data.availablePeriods[0].key)}
+              disabled={refreshing}
+              className="rounded-lg bg-[#18181B] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#DE0024] cursor-pointer disabled:opacity-50"
+            >
+              Späť na aktuálne obdobie
+            </button>
+          </div>
+        )}
 
         {refreshError && (
           <div className="flex items-center justify-between rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
@@ -416,9 +480,26 @@ export default function AutoservisOravecDashboard({
                   <span className="font-oravec-heading text-xs font-bold uppercase tracking-[0.12em] text-zinc-400">
                     Čerpanie balíka minút
                   </span>
-                  <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[11px] font-semibold text-zinc-200">
-                    {plan.periodLabel}
-                  </span>
+                  {data.availablePeriods.length > 1 ? (
+                    <select
+                      aria-label="Fakturačné obdobie"
+                      value={plan.periodKey}
+                      disabled={refreshing}
+                      onChange={(e) => handlePeriodChange(e.target.value)}
+                      className="rounded-full border border-white/15 bg-[#232327] px-3 py-1 text-[11px] font-semibold text-zinc-100 focus:border-[#DE0024] focus:outline-none cursor-pointer disabled:opacity-60"
+                    >
+                      {data.availablePeriods.map((period) => (
+                        <option key={period.key} value={period.key}>
+                          {period.label}
+                          {period.isCurrent ? " (aktuálne)" : " (minulé)"}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <span className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[11px] font-semibold text-zinc-200">
+                      {plan.periodLabel}
+                    </span>
+                  )}
                 </div>
 
                 {/* Main Minutes Readout */}
@@ -456,7 +537,9 @@ export default function AutoservisOravecDashboard({
                   <div className="h-3 w-full overflow-hidden rounded-full bg-[#2A2A30] border border-white/5">
                     <motion.div
                       initial={{ width: 0 }}
-                      animate={{ width: `${Math.max(3, usedPercent)}%` }}
+                      animate={{
+                        width: totalUsedSeconds === 0 ? "0%" : `${Math.max(3, usedPercent)}%`,
+                      }}
                       transition={{ duration: 0.6, ease: "easeOut" }}
                       className="h-full rounded-full bg-[#DE0024]"
                     />
@@ -700,22 +783,35 @@ export default function AutoservisOravecDashboard({
           {filteredCalls.length === 0 ? (
             <div className="py-14 px-6 text-center">
               <PhoneCall className="mx-auto h-8 w-8 text-zinc-300 mb-3" />
-              <p className="text-sm font-bold text-zinc-800">
-                Pre zvolený filter sa nenašli žiadne hovory
-              </p>
-              <p className="text-xs text-zinc-500 mt-1">
-                Skúste zmeniť deň, režim alebo vyhľadávaný výraz.
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setFilterToSelectedDay(false);
-                  setSearchQuery("");
-                }}
-                className="mt-4 rounded-lg bg-[#18181B] px-4 py-2 text-xs font-semibold text-white hover:bg-[#DE0024] transition cursor-pointer"
-              >
-                Zobraziť všetky hovory
-              </button>
+              {totalCallsCount === 0 ? (
+                <>
+                  <p className="text-sm font-bold text-zinc-800">
+                    V tomto období zatiaľ neboli zaznamenané žiadne hovory
+                  </p>
+                  <p className="text-xs text-zinc-500 mt-1 max-w-md mx-auto">
+                    Akonáhle zákazník zavolá mimo otváracích hodín, hovor sa automaticky zobrazí v tomto prehľade.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="text-sm font-bold text-zinc-800">
+                    Pre zvolený filter sa nenašli žiadne hovory
+                  </p>
+                  <p className="text-xs text-zinc-500 mt-1">
+                    Skúste zmeniť deň alebo vyhľadávaný výraz.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFilterToSelectedDay(false);
+                      setSearchQuery("");
+                    }}
+                    className="mt-4 rounded-lg bg-[#18181B] px-4 py-2 text-xs font-semibold text-white hover:bg-[#DE0024] transition cursor-pointer"
+                  >
+                    Zobraziť všetky hovory
+                  </button>
+                </>
+              )}
             </div>
           ) : (
             <>
