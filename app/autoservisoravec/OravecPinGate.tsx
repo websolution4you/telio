@@ -6,11 +6,10 @@ import { useRouter } from "next/navigation";
 import { Lock, Loader2, ShieldCheck } from "lucide-react";
 
 interface Props {
-  headingFontVariableClass: string;
   configError?: string;
 }
 
-export default function OravecPinGate({ headingFontVariableClass, configError }: Props) {
+export default function OravecPinGate({ configError }: Props) {
   const router = useRouter();
   const [digits, setDigits] = useState<string[]>(["", "", "", ""]);
   const [submitting, setSubmitting] = useState(false);
@@ -117,10 +116,11 @@ export default function OravecPinGate({ headingFontVariableClass, configError }:
 
   return (
     <div
-      className={`${headingFontVariableClass} min-h-screen bg-[#F3F4F6] text-[#111113] flex flex-col`}
+      className="min-h-screen bg-[#F3F4F6] text-[#111113] flex flex-col"
       style={{ fontFamily: "var(--font-inter), system-ui, -apple-system, sans-serif" }}
     >
       <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@500;600;700&display=swap');
         body {
           background-color: #F3F4F6 !important;
           color: #111113 !important;
@@ -136,7 +136,7 @@ export default function OravecPinGate({ headingFontVariableClass, configError }:
           box-shadow: 0 4px 14px rgba(222, 0, 36, 0.25) !important;
         }
         .font-oravec-heading {
-          font-family: var(--font-josefin-sans), var(--font-inter), system-ui, sans-serif;
+          font-family: 'Josefin Sans', var(--font-poppins), var(--font-inter), system-ui, sans-serif;
         }
       `}</style>
 

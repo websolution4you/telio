@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Josefin_Sans } from "next/font/google";
 import AutoservisOravecDashboard from "./AutoservisOravecDashboard";
 import OravecPinGate from "./OravecPinGate";
 import {
@@ -18,13 +17,6 @@ import type { OravecDashboardResponse } from "./types";
 
 export const dynamic = "force-dynamic";
 
-const josefinSans = Josefin_Sans({
-  subsets: ["latin", "latin-ext"],
-  weight: ["500", "600", "700"],
-  variable: "--font-josefin-sans",
-  display: "swap",
-});
-
 export const metadata: Metadata = {
   title: "Autoservis Oravec — Prehľad hovorov hlasového asistenta",
   description:
@@ -40,7 +32,6 @@ export default async function AutoservisOravecPage() {
   if (hasAnyCartesiaEnv() && !configuredPin) {
     return (
       <OravecPinGate
-        headingFontVariableClass={josefinSans.variable}
         configError="Pre spustenie prehľadu nastavte na serveri premennú ORAVEC_DASHBOARD_PIN."
       />
     );
@@ -49,7 +40,7 @@ export default async function AutoservisOravecPage() {
   if (configuredPin) {
     const authenticated = await isOravecRequestAuthenticated();
     if (!authenticated) {
-      return <OravecPinGate headingFontVariableClass={josefinSans.variable} />;
+      return <OravecPinGate />;
     }
   }
 
@@ -61,12 +52,7 @@ export default async function AutoservisOravecPage() {
     } catch (err: unknown) {
       const message =
         err instanceof Error ? err.message : "Nepodarilo sa načítať dáta hovorov.";
-      return (
-        <OravecPinGate
-          headingFontVariableClass={josefinSans.variable}
-          configError={message}
-        />
-      );
+      return <OravecPinGate configError={message} />;
     }
   } else {
     const usedSeconds = ORAVEC_SAMPLE_CALLS.reduce((sum, call) => sum + call.durationSec, 0);
@@ -83,10 +69,5 @@ export default async function AutoservisOravecPage() {
     };
   }
 
-  return (
-    <AutoservisOravecDashboard
-      initialData={initialData}
-      headingFontVariableClass={josefinSans.variable}
-    />
-  );
+  return <AutoservisOravecDashboard initialData={initialData} />;
 }

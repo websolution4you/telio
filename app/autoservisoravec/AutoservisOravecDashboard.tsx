@@ -22,7 +22,6 @@ import type { OravecCallItem, OravecDashboardResponse } from "./types";
 
 interface Props {
   initialData: OravecDashboardResponse;
-  headingFontVariableClass: string;
 }
 
 function getDateKey(iso: string): string {
@@ -114,7 +113,6 @@ function formatCallerCountSk(count: number): string {
 
 export default function AutoservisOravecDashboard({
   initialData,
-  headingFontVariableClass,
 }: Props) {
   const [data, setData] = useState<OravecDashboardResponse>(initialData);
   const [refreshing, setRefreshing] = useState(false);
@@ -330,11 +328,12 @@ export default function AutoservisOravecDashboard({
 
   return (
     <div
-      className={`${headingFontVariableClass} min-h-screen bg-[#F3F4F6] text-[#111113] flex flex-col`}
+      className="min-h-screen bg-[#F3F4F6] text-[#111113] flex flex-col"
       style={{ fontFamily: "var(--font-inter), system-ui, -apple-system, sans-serif" }}
     >
       {/* Scoped override so body overscroll & root CookieConsent inherit Autoservis Oravec crimson/charcoal branding */}
       <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@500;600;700&display=swap');
         body {
           background-color: #F3F4F6 !important;
           color: #111113 !important;
@@ -350,7 +349,7 @@ export default function AutoservisOravecDashboard({
           box-shadow: 0 4px 14px rgba(222, 0, 36, 0.25) !important;
         }
         .font-oravec-heading {
-          font-family: var(--font-josefin-sans), var(--font-inter), system-ui, sans-serif;
+          font-family: 'Josefin Sans', var(--font-poppins), var(--font-inter), system-ui, sans-serif;
         }
       `}</style>
 
