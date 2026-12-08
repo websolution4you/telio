@@ -7,6 +7,8 @@ import { ORAVEC_LAUNCH_START_ISO, resolveRequestedPeriod } from "./billingPeriod
 const CARTESIA_BASE_URL = "https://api.cartesia.ai";
 const SYNC_THROTTLE_MS = 20 * 1000;
 const GEMINI_TIMEOUT_MS = 6000;
+const TRANSLATE_GTX_URL =
+  "https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=sk&dt=t";
 
 let lastSyncCompletedAt = 0;
 
@@ -33,6 +35,7 @@ interface OravecDbRow {
   status: string;
   ended_reason: string;
   summary_sk: string;
+  summary_raw?: string | null;
 }
 
 function getCartesiaHeaders(): HeadersInit {
@@ -79,17 +82,76 @@ export function formatCallerPhone(raw: string | null | undefined): string {
 
 function mapEndReasonToSlovak(endReason: string | null | undefined): string {
   const normalized = (endReason ?? "").trim().toLowerCase();
-  if (normalized === "agent_hangup" || normalized === "agent_ended") {
+  if (normalized.includes("agent") || normalized.includes("assistant")) {
     return "Asistent ukončil hovor";
   }
   if (
-    normalized === "user_hangup" ||
-    normalized === "caller_hangup" ||
-    normalized === "customer_ended"
+    normalized.includes("user") ||
+    normalized.includes("caller") ||
+    normalized.includes("customer")
   ) {
     return "Volajúci ukončil hovor";
   }
   return "Hovor ukončený";
+}
+
+function looksEnglishSummary(text: string | null | undefined): boolean {
+  const trimmed = (text ?? "").trim();
+  if (!trimmed) return false;
+
+  const englishMatches =
+    trimmed.match(
+      /\b(the|caller|agent|assistant|asked|reached|directed|provided|offered|outside|business|hours|appointment|booking|service|recorded|response|said|thanked|ended|call|inquired|requested|website)\b/gi
+    ) ?? [];
+  if (englishMatches.length >= 2) {
+    return true;
+  }
+
+  const hasSlovakDiacritics = /[ľščťžýáíéóúäôŕĺ]/i.test(trimmed);
+  if (!hasSlovakDiacritics && /\b(the|and|was|for|but|not|with)\b/i.test(trimmed)) {
+    return true;
+  }
+
+  return false;
+}
+
+function polishSlovakSummary(text: string): string {
+  return text
+    .replace(/\bzastihol Autoservis Oravec\b/gi, "sa dovolal do Autoservisu Oravec")
+    .replace(/\bmimo pracovnej doby\b/gi, "mimo otváracích hodín")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+async function translateViaGoogleGtx(text: string): Promise<string | null> {
+  try {
+    const body = new URLSearchParams({ q: text }).toString();
+    const res = await fetch(TRANSLATE_GTX_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
+      },
+      body,
+      signal: AbortSignal.timeout(5000),
+      cache: "no-store",
+    });
+
+    if (!res.ok) return null;
+    const json = (await res.json()) as unknown;
+    if (!Array.isArray(json) || !Array.isArray(json[0])) return null;
+
+    const segments = json[0] as unknown[];
+    const joined = segments
+      .map((seg) => (Array.isArray(seg) && typeof seg[0] === "string" ? seg[0] : ""))
+      .join("")
+      .trim();
+
+    if (!joined) return null;
+    return polishSlovakSummary(joined);
+  } catch (err: unknown) {
+    console.warn("[Oravec Sync] Google Translate GTX fallback failed:", err);
+    return null;
+  }
 }
 
 async function summarizeToConciseSlovak(rawSummary: string | null | undefined): Promise<string> {
@@ -98,38 +160,45 @@ async function summarizeToConciseSlovak(rawSummary: string | null | undefined): 
     return "Volajúci kontaktoval hlasového asistenta mimo otváracích hodín.";
   }
 
-  // Already Slovak if it contains Slovak diacritics and lacks common English markers
-  const hasSlovakDiacritics = /[ľščťžýáíéóúäôŕĺ]/i.test(cleaned);
-  const looksEnglish = /\b(the|caller|agent|asked|provided|website|opening|hours)\b/i.test(cleaned);
-  if (hasSlovakDiacritics && !looksEnglish) {
+  if (!looksEnglishSummary(cleaned)) {
     return cleaned;
   }
 
-  const geminiKey = process.env.TELIO_GEMINI_API_KEY?.trim();
-  if (!geminiKey) {
-    return cleaned;
-  }
+  const geminiKey =
+    process.env.TELIO_GEMINI_API_KEY?.trim() || process.env.GEMINI_API_KEY?.trim();
 
-  try {
+  if (geminiKey) {
     const genAI = new GoogleGenerativeAI(geminiKey);
-    const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash-lite" });
     const prompt =
       `Prelož a skráť nasledujúce anglické zhrnutie telefonátu z autoservisu (Autoservis Oravec) do slovenčiny. ` +
       `Výsledok MUSÍ byť maximálne 1 až 2 krátke, vecné a prirodzené vety po slovensky ` +
       `(čo volajúci potreboval a čo mu asistent povedal). Bez odrážok, bez úvodzoviek, bez vymýšľania faktov.\n\n` +
       `Anglické zhrnutie:\n${cleaned}`;
 
-    const timeoutPromise = new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error("Gemini summary timeout")), GEMINI_TIMEOUT_MS)
-    );
+    for (const modelName of ["gemini-2.5-flash", "gemini-2.5-flash-lite"]) {
+      try {
+        const model = genAI.getGenerativeModel({ model: modelName });
+        const timeoutPromise = new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error("Gemini summary timeout")), GEMINI_TIMEOUT_MS)
+        );
 
-    const result = await Promise.race([model.generateContent(prompt), timeoutPromise]);
-    const text = result.response.text().trim().replace(/^["„]|["“]$/g, "");
-    return text || cleaned;
-  } catch (err: unknown) {
-    console.warn("[Oravec Sync] Gemini translation fallback:", err);
-    return cleaned;
+        const result = await Promise.race([model.generateContent(prompt), timeoutPromise]);
+        const text = result.response.text().trim().replace(/^["„]|["“]$/g, "");
+        if (text && !looksEnglishSummary(text)) {
+          return polishSlovakSummary(text);
+        }
+      } catch (err: unknown) {
+        console.warn(`[Oravec Sync] Gemini (${modelName}) fallback:`, err);
+      }
+    }
   }
+
+  const gtxTranslated = await translateViaGoogleGtx(cleaned);
+  if (gtxTranslated && !looksEnglishSummary(gtxTranslated)) {
+    return gtxTranslated;
+  }
+
+  return cleaned;
 }
 
 async function fetchCartesiaCallDetail(callId: string): Promise<CartesiaCallRecord | null> {
@@ -236,9 +305,15 @@ export async function syncRecentCartesiaCallsToSupabase(forceSync = false): Prom
     const callId = item.id as string;
     const existing = existingById.get(callId);
     const existingRaw = existing?.summary_raw?.trim() ?? "";
+    const existingSk = existing?.summary_sk?.trim() ?? "";
 
-    // Skip calls already stored with a summary
-    if (existing && existingRaw.length > 0) {
+    // Skip calls already stored with a valid Slovak summary
+    if (
+      existing &&
+      existingRaw.length > 0 &&
+      existingSk.length > 0 &&
+      !looksEnglishSummary(existingSk)
+    ) {
       continue;
     }
 
@@ -323,7 +398,7 @@ export async function loadOravecDashboardData(
   const db = getCoreDb();
   const { data: rows, error } = await db
     .from("oravec_calls")
-    .select("call_id, caller_number, started_at, duration_sec, status, ended_reason, summary_sk")
+    .select("call_id, caller_number, started_at, duration_sec, status, ended_reason, summary_sk, summary_raw")
     .eq("agent_id", agentId)
     .eq("is_hidden", false)
     .gte("started_at", effectiveStartIso)
@@ -335,6 +410,26 @@ export async function loadOravecDashboardData(
   }
 
   const dbRows = (rows ?? []) as OravecDbRow[];
+
+  // Self-heal any existing rows whose summary_sk is still in English
+  for (const row of dbRows) {
+    if (looksEnglishSummary(row.summary_sk)) {
+      const sourceText = row.summary_raw?.trim() || row.summary_sk;
+      const translated = await summarizeToConciseSlovak(sourceText);
+      if (translated && translated !== row.summary_sk) {
+        row.summary_sk = translated;
+        await db
+          .from("oravec_calls")
+          .update({
+            summary_sk: translated,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("call_id", row.call_id)
+          .eq("agent_id", agentId);
+      }
+    }
+  }
+
   const usedSeconds = dbRows.reduce((acc, r) => acc + Math.max(0, r.duration_sec || 0), 0);
 
   const calls: OravecCallItem[] = dbRows.map((r) => ({
