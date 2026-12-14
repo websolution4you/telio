@@ -195,6 +195,7 @@ export const translations = {
       trialNote: "All plans include a",
       trialBold: "14-day free trial",
       trialEnd: ". No credit card required.",
+      activationNote: "* One-time custom system activation fee from 49€",
       plans: [
         {
           name: "Starter",
@@ -532,6 +533,7 @@ export const translations = {
       trialNote: "Všetky plány zahŕňajú",
       trialBold: "14-dňovú skúšobnú dobu zdarma",
       trialEnd: ". Platobná karta nie je potrebná.",
+      activationNote: "* Jednorazový aktivačný poplatok systému na mieru od 49€",
       plans: [
         {
           name: "Starter",

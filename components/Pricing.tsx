@@ -167,6 +167,9 @@ export default function Pricing() {
             <span style={{ color: "var(--text)" }}>{t.pricing.trialBold}</span>
             {t.pricing.trialEnd}
           </p>
+          <p className="text-sm" style={{ color: "var(--text-muted)", marginTop: "0.75rem", opacity: 0.85 }}>
+            {t.pricing.activationNote}
+          </p>
         </div>
       </div>
     </section>
