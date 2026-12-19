@@ -12,7 +12,7 @@ import { isUserHashUnverified } from "@/lib/auth/passwordHash";
 import { walletEnabledForUser } from "@/lib/server/wallet";
 import { calculateNtcBookingPrice } from "@/lib/bookings/pricing";
 import { getActivePricelist } from "@/app/actions/pricelists";
-import { createBratislavaIso, getBratislavaDateKey, getBratislavaDateParts, getCourtOperatingLimitMinutes, isAllowedBookingDuration, formatBratislavaDateTime } from "@/lib/bookings/rolePolicy";
+import { createBratislavaIso, getBratislavaDateKey, getBratislavaDateParts, getCourtOperatingLimitMinutes, isAllowedBookingDuration, formatBratislavaDateTime, type RoleBookingPolicy } from "@/lib/bookings/rolePolicy";
 import { courts as ntcCourts, type SportType, type BookingSubSlot, type Booking, type BookingStatus } from "@/lib/bookings/mockBookings";
 import { logActivity } from "@/lib/server/auditLog";
 import {
@@ -501,7 +501,7 @@ export async function createBookingAction(payload: {
                 .maybeSingle();
             const policy = rawPolicy || (isCallerNtcTeam
                 ? { max_booking_duration_minutes: 480, booking_horizon_days: 180, discount_eur_per_hour: 0, is_active: true }
-                : null);
+                : { max_booking_duration_minutes: 120, booking_horizon_days: 14, discount_eur_per_hour: 0, is_active: true });
             if (policyError || !policy) return { success: false, error: "Pravidlá vašej roly sa nepodarilo načítať." };
             if (!policy.is_active) return { success: false, error: "Rezervácie sú pre vašu rolu momentálne deaktivované." };
 
@@ -2544,5 +2544,73 @@ export async function updateBookingSubSlotsAction(
     } catch (e: any) {
         console.error("updateBookingSubSlotsAction exception:", e);
         return { success: false, error: e.message || "Chyba pri ukladaní rozpisu." };
+    }
+}
+
+export async function fetchMyRolePolicyAction(): Promise<{
+    success: boolean;
+    rolePolicy: RoleBookingPolicy | null;
+}> {
+    try {
+        const session = await getSession();
+        if (!session || !session.userId) {
+            return { success: true, rolePolicy: null };
+        }
+
+        const serviceDb = getCoreServiceDb();
+        const { data: userRow, error: userErr } = await serviceDb
+            .from("booking_users")
+            .select("role")
+            .eq("id", session.userId)
+            .maybeSingle();
+
+        if (userErr || !userRow?.role) {
+            return { success: false, rolePolicy: null };
+        }
+
+        const role = userRow.role as BookingRole;
+        const { data: policy, error: policyError } = await serviceDb
+            .from("role_booking_policies")
+            .select("role, max_booking_duration_minutes, booking_horizon_days, discount_eur_per_hour, cancellation_deadline_hours, is_active")
+            .eq("role", role)
+            .maybeSingle();
+
+        if (policyError) {
+            console.error("[fetchMyRolePolicyAction] DB error:", policyError);
+            return { success: false, rolePolicy: null };
+        }
+
+        if (policy) {
+            return {
+                success: true,
+                rolePolicy: {
+                    role: policy.role,
+                    maxBookingDurationMinutes: Number(policy.max_booking_duration_minutes),
+                    bookingHorizonDays: Number(policy.booking_horizon_days),
+                    discountEurPerHour: Number(policy.discount_eur_per_hour),
+                    cancellationDeadlineHours: Number(policy.cancellation_deadline_hours),
+                    isActive: Boolean(policy.is_active),
+                    canMakeRecurring: (policy as Record<string, unknown>).can_make_recurring != null
+                        ? Boolean((policy as Record<string, unknown>).can_make_recurring)
+                        : (policy.role === "admin" || policy.role === "ntc_team"),
+                },
+            };
+        }
+
+        return {
+            success: true,
+            rolePolicy: {
+                role,
+                maxBookingDurationMinutes: role === "admin" ? 900 : role === "ntc_team" ? 480 : 120,
+                bookingHorizonDays: role === "admin" ? 365 : role === "ntc_team" ? 180 : 14,
+                discountEurPerHour: 0,
+                cancellationDeadlineHours: role === "admin" || role === "ntc_team" ? 0 : 24,
+                isActive: true,
+                canMakeRecurring: role === "admin" || role === "ntc_team",
+            },
+        };
+    } catch (e) {
+        console.error("[fetchMyRolePolicyAction] Unexpected error:", e);
+        return { success: false, rolePolicy: null };
     }
 }

@@ -71,39 +71,41 @@ export default async function NewBookingsPage() {
     }
   }
 
-  const role = currentUser?.role || "user";
-  const policyDb = getCoreServiceDb();
-  const { data: policy, error: policyError } = await policyDb
-    .from("role_booking_policies")
-    .select("role, max_booking_duration_minutes, booking_horizon_days, discount_eur_per_hour, cancellation_deadline_hours, is_active")
-    .eq("role", role)
-    .maybeSingle();
+  if (currentUser) {
+    const role = currentUser.role || "user";
+    const policyDb = getCoreServiceDb();
+    const { data: policy, error: policyError } = await policyDb
+      .from("role_booking_policies")
+      .select("role, max_booking_duration_minutes, booking_horizon_days, discount_eur_per_hour, cancellation_deadline_hours, is_active")
+      .eq("role", role)
+      .maybeSingle();
 
-  if (policyError) {
-    console.error("NewBookingsPage role policy lookup failed:", policyError);
-  }
-  if (policy) {
-    rolePolicy = {
-      role: policy.role,
-      maxBookingDurationMinutes: Number(policy.max_booking_duration_minutes),
-      bookingHorizonDays: Number(policy.booking_horizon_days),
-      discountEurPerHour: Number(policy.discount_eur_per_hour),
-      cancellationDeadlineHours: Number(policy.cancellation_deadline_hours),
-      isActive: Boolean(policy.is_active),
-      canMakeRecurring: (policy as any).can_make_recurring != null
-        ? Boolean((policy as any).can_make_recurring)
-        : (policy.role === "admin" || policy.role === "ntc_team"),
-    };
-  } else {
-    rolePolicy = {
-      role: role as any,
-      maxBookingDurationMinutes: role === "admin" ? 900 : role === "ntc_team" ? 480 : 120,
-      bookingHorizonDays: role === "admin" ? 365 : role === "ntc_team" ? 180 : 14,
-      discountEurPerHour: 0,
-      cancellationDeadlineHours: role === "admin" || role === "ntc_team" ? 0 : 24,
-      isActive: true,
-      canMakeRecurring: role === "admin" || role === "ntc_team",
-    };
+    if (policyError) {
+      console.error("NewBookingsPage role policy lookup failed:", policyError);
+    }
+    if (policy) {
+      rolePolicy = {
+        role: policy.role,
+        maxBookingDurationMinutes: Number(policy.max_booking_duration_minutes),
+        bookingHorizonDays: Number(policy.booking_horizon_days),
+        discountEurPerHour: Number(policy.discount_eur_per_hour),
+        cancellationDeadlineHours: Number(policy.cancellation_deadline_hours),
+        isActive: Boolean(policy.is_active),
+        canMakeRecurring: (policy as any).can_make_recurring != null
+          ? Boolean((policy as any).can_make_recurring)
+          : (policy.role === "admin" || policy.role === "ntc_team"),
+      };
+    } else {
+      rolePolicy = {
+        role: role as any,
+        maxBookingDurationMinutes: role === "admin" ? 900 : role === "ntc_team" ? 480 : 120,
+        bookingHorizonDays: role === "admin" ? 365 : role === "ntc_team" ? 180 : 14,
+        discountEurPerHour: 0,
+        cancellationDeadlineHours: role === "admin" || role === "ntc_team" ? 0 : 24,
+        isActive: true,
+        canMakeRecurring: role === "admin" || role === "ntc_team",
+      };
+    }
   }
 
   let initialWalletBalance: number | null = null;

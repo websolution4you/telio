@@ -334,25 +334,32 @@ export default function BookingCalendar({ courts, initialItems, initialAccessMod
   }, [currentUser, baseDate, viewDaysCount]);
 
   const todayStr = useMemo(() => getLocalDateString(new Date()), []);
-  const maxAllowedDateObj = useMemo(() => {
+  const viewMaxDateObj = useMemo(() => {
     const d = new Date();
     d.setHours(0, 0, 0, 0);
-    d.setDate(d.getDate() + 14);
+    d.setFullYear(d.getFullYear() + 3);
     d.setHours(23, 59, 59, 999);
     return d;
   }, []);
-  const maxAllowedDateStr = useMemo(() => getLocalDateString(maxAllowedDateObj), [maxAllowedDateObj]);
+  const viewMaxDateStr = useMemo(() => getLocalDateString(viewMaxDateObj), [viewMaxDateObj]);
 
-  // Adjust base date helper
+  const maxAllowedDateObj = useMemo(() => {
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    if (currentUser?.role === "admin") {
+      d.setFullYear(d.getFullYear() + 3);
+    } else {
+      d.setDate(d.getDate() + 14);
+    }
+    d.setHours(23, 59, 59, 999);
+    return d;
+  }, [currentUser?.role]);
+
+  // Adjust base date helper (prezeranie obsadenosti je povolené až do viewMaxDateObj)
   const adjustDate = (days: number) => {
     const next = new Date(baseDate);
     next.setDate(next.getDate() + days);
-    if (days > 0 && next > maxAllowedDateObj) {
-      setConfirmModal({
-        isOpen: true,
-        isError: true,
-        message: "Rezervácie sú možné maximálne 14 dní vopred."
-      });
+    if (days > 0 && next > viewMaxDateObj) {
       return;
     }
     setBaseDate(next);
@@ -873,17 +880,12 @@ const getSlovakiaTimeParts = (dateInput: string | Date) => {
                 type="date"
                 value={getLocalDateString(baseDate)}
                 min={todayStr}
-                max={maxAllowedDateStr}
+                max={viewMaxDateStr}
                 onChange={(e) => {
                   if (e.target.value) {
                     const selected = new Date(e.target.value);
-                    if (selected > maxAllowedDateObj) {
-                      setConfirmModal({
-                        isOpen: true,
-                        isError: true,
-                        message: "Rezervácie sú možné maximálne 14 dní vopred."
-                      });
-                      setBaseDate(maxAllowedDateObj);
+                    if (selected > viewMaxDateObj) {
+                      setBaseDate(viewMaxDateObj);
                     } else {
                       setBaseDate(selected);
                     }
@@ -896,13 +898,13 @@ const getSlovakiaTimeParts = (dateInput: string | Date) => {
 
             <button
               onClick={() => adjustDate(1)}
-              disabled={getLocalDateString(baseDate) >= maxAllowedDateStr}
+              disabled={getLocalDateString(baseDate) >= viewMaxDateStr}
               className={`p-3 rounded-xl border transition-colors flex-shrink-0 ${
-                getLocalDateString(baseDate) >= maxAllowedDateStr
+                getLocalDateString(baseDate) >= viewMaxDateStr
                   ? "border-white/5 text-slate-600 cursor-not-allowed opacity-40"
                   : "border-white/10 hover:bg-white/5 text-white cursor-pointer hover:border-cyan-500/40"
               }`}
-              title={getLocalDateString(baseDate) >= maxAllowedDateStr ? "Rezervácie sú možné max. 14 dní vopred" : "Nasledujúci deň"}
+              title="Nasledujúci deň"
             >
               <ChevronRight className="h-4 w-4" />
             </button>

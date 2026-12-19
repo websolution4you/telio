@@ -7,7 +7,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ArrowUpRight, CalendarDays, CalendarSync, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Clock, Coins, LayoutDashboard, LogIn, LogOut, Palette, Plus, Receipt, Repeat, Settings, ShieldCheck, Sparkles, UserPlus, Users, X } from "lucide-react";
 import TennisBallAvatar from "@/components/icons/TennisBallAvatar";
 import { ThreeDChartIcon, ThreeDSettingsIcon, ThreeDUserAvatarIcon } from "@/components/icons/ThreeDNavIcons";
-import { createBookingAction, createRecurringBookingAction, deleteBookingAction, fetchAuthorizedCalendarItemsAction, fetchPublicAvailabilityAction, rescheduleBookingAction } from "@/app/actions/bookings";
+import { createBookingAction, createRecurringBookingAction, deleteBookingAction, fetchAuthorizedCalendarItemsAction, fetchMyRolePolicyAction, fetchPublicAvailabilityAction, rescheduleBookingAction } from "@/app/actions/bookings";
 import { logoutAction, verifyEmailWithTokenAction } from "@/app/actions/auth";
 import { createWalletCardPayAction, createWalletCheckoutAction, getWalletAction, reconcileWalletCardPayAction, reconcileWalletCheckoutAction } from "@/app/actions/wallet";
 
@@ -78,7 +78,33 @@ const formatCompactInterval = (startVal: string, endVal: string) => {
   return `${sText}–${eText}`;
 };
 
-function DatePicker({ value, min, max, horizonDays, onSelect, onClose }: { value: Date; min: Date; max: Date; horizonDays: number; onSelect: (date: Date) => void; onClose: () => void }) {
+function formatHorizonDaysSk(days: number): string {
+  if (days === 1) return "1 deň";
+  if (days >= 2 && days <= 4) return `${days} dni`;
+  return `${days} dní`;
+}
+
+function DatePicker({
+  value,
+  min,
+  max,
+  horizonDays,
+  isAuthenticated,
+  isAdmin,
+  bookingMaxDateKey,
+  onSelect,
+  onClose,
+}: {
+  value: Date;
+  min: Date;
+  max: Date;
+  horizonDays: number;
+  isAuthenticated: boolean;
+  isAdmin: boolean;
+  bookingMaxDateKey?: string | null;
+  onSelect: (date: Date) => void;
+  onClose: () => void;
+}) {
   const [month, setMonth] = useState(() => new Date(value.getFullYear(), value.getMonth(), 1));
   const firstGridDay = useMemo(() => {
     const first = new Date(month);
@@ -102,7 +128,7 @@ function DatePicker({ value, min, max, horizonDays, onSelect, onClose }: { value
   };
 
   return (
-    <div className="fixed inset-0 z-[200] grid place-items-center p-4" role="dialog" aria-modal="true" aria-label="Vybrať dátum rezervácie">
+    <div className="fixed inset-0 z-[200] grid place-items-center p-4" role="dialog" aria-modal="true" aria-label="Vybrať dátum kalendára">
       <button type="button" className="absolute inset-0 bg-slate-950/35 backdrop-blur-sm" onClick={onClose} aria-label="Zavrieť kalendár" />
       <div className="relative w-full max-w-sm rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl">
         <div className="mb-4 flex items-center justify-between">
@@ -113,13 +139,47 @@ function DatePicker({ value, min, max, horizonDays, onSelect, onClose }: { value
         <div className="mb-2 grid grid-cols-7 text-center text-xs font-bold text-slate-500">{["Po", "Ut", "St", "Št", "Pi", "So", "Ne"].map((day) => <span key={day} className="py-2">{day}</span>)}</div>
         <div className="grid grid-cols-7 gap-1">
           {days.map((day) => {
+            const dayKeyStr = dateKey(day);
             const allowed = day >= min && day <= max;
             const outsideMonth = day.getMonth() !== month.getMonth();
-            const selected = dateKey(day) === dateKey(value);
-            return <button type="button" key={dateKey(day)} disabled={!allowed} onClick={() => onSelect(day)} className={`aspect-square rounded-xl text-sm font-semibold transition ${selected ? "bg-slate-950 text-white shadow-md" : allowed ? "cursor-pointer text-slate-800 hover:bg-emerald-50 hover:text-emerald-700" : "cursor-not-allowed bg-slate-50/70 text-slate-300 line-through decoration-slate-300"} ${outsideMonth && allowed ? "text-slate-400" : ""}`} aria-label={new Intl.DateTimeFormat("sk-SK", { day: "numeric", month: "long", year: "numeric" }).format(day)}>{day.getDate()}</button>;
+            const selected = dayKeyStr === dateKey(value);
+            const isPreviewOnlyDay =
+              allowed &&
+              isAuthenticated &&
+              !isAdmin &&
+              Boolean(bookingMaxDateKey) &&
+              dayKeyStr > (bookingMaxDateKey as string);
+
+            return (
+              <button
+                type="button"
+                key={dayKeyStr}
+                disabled={!allowed}
+                onClick={() => onSelect(day)}
+                title={isPreviewOnlyDay ? `Náhľad obsadenosti (rezervácia možná max. ${formatHorizonDaysSk(horizonDays)} vopred)` : undefined}
+                className={`aspect-square rounded-xl text-sm font-semibold transition ${
+                  selected
+                    ? "bg-slate-950 text-white shadow-md"
+                    : !allowed
+                      ? "cursor-not-allowed bg-slate-50/70 text-slate-300 line-through decoration-slate-300"
+                      : isPreviewOnlyDay
+                        ? "cursor-pointer text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                        : "cursor-pointer text-slate-800 hover:bg-emerald-50 hover:text-emerald-700"
+                } ${outsideMonth && allowed && !selected ? "opacity-55" : ""}`}
+                aria-label={new Intl.DateTimeFormat("sk-SK", { day: "numeric", month: "long", year: "numeric" }).format(day)}
+              >
+                {day.getDate()}
+              </button>
+            );
           })}
         </div>
-        <p className="mt-4 rounded-xl bg-slate-50 px-3 py-2 text-center text-xs font-medium text-slate-500">Rezerváciu je možné vytvoriť najviac {horizonDays} dní vopred.</p>
+        <p className="mt-4 rounded-xl bg-slate-50 px-3 py-2 text-center text-xs font-medium text-slate-500">
+          {!isAuthenticated
+            ? "Obsadenosť kurtov si môžete prezerať bez obmedzenia. Pre vytvorenie rezervácie sa prihláste."
+            : isAdmin
+              ? "Administrátorský režim — neobmedzený výber dátumu."
+              : `Obsadenosť kurtov môžete prezerať vopred. Rezervácia je možná najviac ${formatHorizonDaysSk(horizonDays)} vopred.`}
+        </p>
       </div>
     </div>
   );
@@ -298,6 +358,7 @@ export default function NewBookingsCalendar({
   useEffect(() => {
     if (!currentUser) {
       setAccessMode(null);
+      setRolePolicy(null);
       setItems((prev) => {
         const hasPrivate = prev.some((i) => i.kind !== "public-occupied");
         if (!hasPrivate) return prev;
@@ -477,17 +538,28 @@ export default function NewBookingsCalendar({
   );
   const today = useMemo(() => { const value = new Date(); value.setHours(0, 0, 0, 0); return value; }, []);
   const bookingHorizonDays = rolePolicy?.bookingHorizonDays ?? 14;
-  const maxDate = useMemo(() => {
-    if (currentUser?.role === "admin" || currentUser?.role === "ntc_team" || rolePolicy?.canMakeRecurring) {
-      const value = new Date(today);
-      value.setFullYear(value.getFullYear() + 3); // Admin & recurring roles can navigate up to 3 years ahead
-      return value;
-    }
+  // Prezeranie obsadenosti kurtov je povolené do budúcnosti bez blokovania horizontom roly (až +3 roky)
+  const viewMaxDate = useMemo(() => {
     const value = new Date(today);
-    value.setDate(value.getDate() + bookingHorizonDays);
+    value.setFullYear(value.getFullYear() + 3);
     value.setHours(23, 59, 59, 999);
     return value;
-  }, [today, bookingHorizonDays, currentUser, rolePolicy]);
+  }, [today]);
+  // Horizont pre vytvorenie / presun rezervácie podľa roly prihláseného používateľa (zhodný so serverom v Europe/Bratislava)
+  const bookingMaxDateKey = useMemo(() => {
+    const todayKeyStr = dateKey(now);
+    const d = new Date(`${todayKeyStr}T12:00:00`);
+    d.setDate(d.getDate() + bookingHorizonDays);
+    return dateKey(d);
+  }, [now, bookingHorizonDays]);
+  const isDateBeyondBookingHorizon = useCallback(
+    (targetDate: Date) => {
+      if (!currentUser) return false;
+      if (currentUser.role === "admin") return false;
+      return dateKey(targetDate) > bookingMaxDateKey;
+    },
+    [currentUser, bookingMaxDateKey]
+  );
   const hours = useMemo(() => Array.from({ length: openingHours.endHour - openingHours.startHour }, (_, index) => openingHours.startHour + index), []);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
@@ -549,6 +621,7 @@ export default function NewBookingsCalendar({
   // Restore pending slot if user just registered or logged in
   useEffect(() => {
     if (typeof window === "undefined" || !currentUser) return;
+    if (currentUser.role !== "admin" && !rolePolicy) return;
     try {
       const savedRaw = sessionStorage.getItem("ntc_pending_auth_slot");
       if (savedRaw) {
@@ -556,6 +629,11 @@ export default function NewBookingsCalendar({
         const saved = JSON.parse(savedRaw);
         if (saved && saved.courtId && saved.date && typeof saved.hour === "number") {
           const parsedDate = new Date(saved.date);
+          if (currentUser.role !== "admin" && dateKey(parsedDate) > bookingMaxDateKey) {
+            setDate(parsedDate);
+            setNotice(`Tento dátum je v režime náhľadu obsadenosti. Rezerváciu môžete vytvoriť najviac ${formatHorizonDaysSk(bookingHorizonDays)} vopred.`);
+            return;
+          }
           setTimeout(() => {
             const start = new Date(parsedDate);
             start.setHours(saved.hour, 0, 0, 0);
@@ -576,7 +654,7 @@ export default function NewBookingsCalendar({
     } catch (e) {
       console.warn("Could not restore slot after auth:", e);
     }
-  }, [currentUser]);
+  }, [currentUser, rolePolicy, bookingMaxDateKey, bookingHorizonDays]);
 
   // Handle return from payment gateway (CardPay / Stripe)
   useEffect(() => {
@@ -1221,13 +1299,15 @@ export default function NewBookingsCalendar({
   const moveDate = (days: number) => {
     const next = new Date(date); next.setDate(next.getDate() + days); next.setHours(0, 0, 0, 0);
     if (next < today && currentUser?.role !== "admin") return;
-    if (next > maxDate) return setNotice(`Rezervácie sú pre vašu rolu možné maximálne ${bookingHorizonDays} dní vopred.`);
+    if (next > viewMaxDate) return;
     setDate(next);
   };
   const selectDate = (value: string) => {
     if (!value) return;
     const selected = new Date(`${value}T12:00:00`);
-    if (selected < today || selected > maxDate) return setNotice(`Vyberte dátum od dnešného dňa, maximálne ${bookingHorizonDays} dní vopred.`);
+    if ((selected < today && currentUser?.role !== "admin") || selected > viewMaxDate) {
+      return setNotice("Vyberte prosím platný dátum od dnešného dňa.");
+    }
     setDate(selected);
     setDatePickerOpen(false);
   };
@@ -1295,16 +1375,6 @@ export default function NewBookingsCalendar({
     setAuth(null);
     if (user) {
       setCurrentUser(user);
-      if (!rolePolicy) {
-        setRolePolicy({
-          role: user.role || "user",
-          maxBookingDurationMinutes: 120,
-          bookingHorizonDays: 14,
-          discountEurPerHour: 0,
-          cancellationDeadlineHours: 24,
-          isActive: true,
-        });
-      }
       getWalletAction().then((res) => {
         if (res.success && typeof res.balanceEur === "number") {
           setWalletBalance(res.balanceEur);
@@ -1337,21 +1407,63 @@ export default function NewBookingsCalendar({
       }
       setPendingSlot(null);
 
-      if (targetSlot) {
-        setTimeout(() => {
-          const start = new Date(targetSlot.date);
-          start.setHours(targetSlot.hour, 0, 0, 0);
-          const options = getAvailableDurationOptions(targetSlot.courtId, start);
-          setTitle("");
-          setPhone(user.phone || "");
-          setDuration(options.includes(60) ? 60 : options[0] || 60);
-          setMultisportCardsCount(0);
-          setNotice("");
-          setSlot(targetSlot);
-        }, 150);
-        return;
-      }
-      router.refresh();
+      void (async () => {
+        let resolvedPolicy = rolePolicy;
+        try {
+          const policyRes = await fetchMyRolePolicyAction();
+          if (policyRes.success && policyRes.rolePolicy) {
+            resolvedPolicy = policyRes.rolePolicy;
+            setRolePolicy(policyRes.rolePolicy);
+          }
+        } catch (e) {
+          console.warn("Could not load role policy after login:", e);
+        }
+
+        if (!resolvedPolicy) {
+          const fallbackRole = user.role || "user";
+          resolvedPolicy = {
+            role: fallbackRole,
+            maxBookingDurationMinutes: fallbackRole === "admin" ? 900 : fallbackRole === "ntc_team" ? 480 : 120,
+            bookingHorizonDays: fallbackRole === "admin" ? 365 : fallbackRole === "ntc_team" ? 180 : 14,
+            discountEurPerHour: 0,
+            cancellationDeadlineHours: fallbackRole === "admin" || fallbackRole === "ntc_team" ? 0 : 24,
+            isActive: true,
+            canMakeRecurring: fallbackRole === "admin" || fallbackRole === "ntc_team",
+          };
+          setRolePolicy(resolvedPolicy);
+        }
+
+        if (targetSlot) {
+          const effectiveHorizon = resolvedPolicy.bookingHorizonDays ?? 14;
+          const todayKeyStr = dateKey(new Date());
+          const maxD = new Date(`${todayKeyStr}T12:00:00`);
+          maxD.setDate(maxD.getDate() + effectiveHorizon);
+          const maxKeyStr = dateKey(maxD);
+
+          if (user.role !== "admin" && dateKey(targetSlot.date) > maxKeyStr) {
+            setDate(targetSlot.date);
+            setNotice(`Tento dátum je v režime náhľadu obsadenosti. Rezerváciu môžete vytvoriť najviac ${formatHorizonDaysSk(effectiveHorizon)} vopred.`);
+            router.refresh();
+            return;
+          }
+
+          const slotToOpen = targetSlot;
+          setTimeout(() => {
+            const start = new Date(slotToOpen.date);
+            start.setHours(slotToOpen.hour, 0, 0, 0);
+            const options = getAvailableDurationOptions(slotToOpen.courtId, start);
+            setTitle("");
+            setPhone(user.phone || "");
+            setDuration(options.includes(60) ? 60 : options[0] || 60);
+            setMultisportCardsCount(0);
+            setNotice("");
+            setSlot(slotToOpen);
+          }, 150);
+          router.refresh();
+          return;
+        }
+        router.refresh();
+      })();
     } else {
       router.refresh();
     }
@@ -1361,7 +1473,9 @@ export default function NewBookingsCalendar({
     if (reschedulingBooking) {
       const status = getRescheduleSlotStatus(courtId, hour, targetDate);
       if (!status || !status.eligible) {
-        if (status?.reason === "price_mismatch") {
+        if (status?.reason === "horizon") {
+          setNotice(`Rezerváciu je možné presunúť maximálne ${formatHorizonDaysSk(bookingHorizonDays)} vopred.`);
+        } else if (status?.reason === "price_mismatch") {
           setNotice(`Tento termín má inú cenu (${status.targetPrice?.toFixed(2)} €). Vyberte termín s rovnakou cenou ${reschedOriginalPrice.toFixed(2)} €.`);
         } else if (status?.reason === "occupied") {
           setNotice("Tento termín je už obsadený.");
@@ -1410,6 +1524,9 @@ export default function NewBookingsCalendar({
     if (currentUser.role !== "admin") {
       if (rolePolicy && !rolePolicy.isActive) return setNotice("Rezervácie sú pre vašu rolu momentálne deaktivované.");
       if (start < now) return setNotice("Rezerváciu v minulosti nie je možné vytvoriť.");
+      if (isDateBeyondBookingHorizon(targetDate)) {
+        return setNotice(`Tento dátum je v režime náhľadu obsadenosti. Rezerváciu môžete vytvoriť najviac ${formatHorizonDaysSk(bookingHorizonDays)} vopred.`);
+      }
       const options = getAvailableDurationOptions(courtId, start);
       if (!options.length) return setNotice("Do najbližšej rezervácie alebo konca prevádzky nie je voľných aspoň 30 minút.");
       setTitle(""); setPhone(currentUser.phone || ""); setDuration(options.includes(60) ? 60 : options[0]); setMultisportCardsCount(0); setNotice(""); setSlot({ courtId, date: new Date(targetDate), hour });
@@ -1454,6 +1571,9 @@ export default function NewBookingsCalendar({
     const targetIsToday = dateKey(targetDate) === dateKey(now);
     const isPast = targetIsToday ? hour <= now.getHours() : dateKey(targetDate) < dateKey(now);
     if (isPast) return { eligible: false, reason: "past" as const };
+    if (currentUser?.role !== "admin" && dateKey(targetDate) > bookingMaxDateKey) {
+      return { eligible: false, reason: "horizon" as const };
+    }
 
     const startIso = createBratislavaIso(targetDate, hour, 0);
     const start = new Date(startIso);
@@ -1514,7 +1634,7 @@ export default function NewBookingsCalendar({
     }
 
     return { eligible: true };
-  }, [reschedulingBooking, now, date, reschedDurationMin, blockedLabel, sport, items, currentUser, rolePolicy, reschedOriginalPrice, activePricelist, pricelists]);
+  }, [reschedulingBooking, now, date, reschedDurationMin, blockedLabel, sport, items, currentUser, rolePolicy, reschedOriginalPrice, activePricelist, pricelists, bookingMaxDateKey]);
 
   const handleConfirmReschedule = async () => {
     if (!reschedulingBooking || !rescheduleSlot) return;
@@ -1932,6 +2052,7 @@ export default function NewBookingsCalendar({
                   const isPast = dayIsToday
                     ? hour <= now.getHours()
                     : dateKey(dayDate) < dateKey(now);
+                  const isBeyondHorizon = isDateBeyondBookingHorizon(dayDate);
                   const isClayPartial16 =
                     sport === "tennis-clay" &&
                     ["tennis-clay-10", "tennis-clay-11"].includes(court.id) &&
@@ -1979,6 +2100,13 @@ export default function NewBookingsCalendar({
                         <div className="flex h-full min-h-[72px] w-full overflow-hidden rounded-2xl border border-slate-200/70 shadow-xs">
                           {isPast ? (
                             <div className="h-full w-1/2 cursor-not-allowed bg-slate-100/40 border-r border-slate-200/50" />
+                          ) : isBeyondHorizon ? (
+                            <button
+                              type="button"
+                              onClick={() => openSlot(court.id, hour, dayDate)}
+                              className="h-full w-1/2 cursor-default bg-[#F1F5F9]/75 border-r border-slate-200/70"
+                              title={`Náhľad obsadenosti — rezerváciu je možné vytvoriť najviac ${formatHorizonDaysSk(bookingHorizonDays)} vopred`}
+                            />
                           ) : (
                             <button
                               type="button"
@@ -1994,6 +2122,13 @@ export default function NewBookingsCalendar({
                             title="Od 16:30 mimo prevádzky"
                           />
                         </div>
+                      ) : isBeyondHorizon ? (
+                        <button
+                          type="button"
+                          onClick={() => openSlot(court.id, hour, dayDate)}
+                          className="h-full min-h-[72px] w-full cursor-default rounded-2xl bg-[#F1F5F9]/75 border border-slate-200/60 shadow-2xs"
+                          title={`Náhľad obsadenosti — rezerváciu je možné vytvoriť najviac ${formatHorizonDaysSk(bookingHorizonDays)} vopred`}
+                        />
                       ) : (
                         <button
                           type="button"
@@ -2617,7 +2752,14 @@ export default function NewBookingsCalendar({
                 </button>
               </div>
               <span className="hidden md:flex items-center gap-1.5 text-xs font-medium text-slate-500 shrink-0">
-                <Clock className="h-4 w-4 text-slate-400" /> Max. 14 dní
+                <Clock className={`h-4 w-4 ${isDateBeyondBookingHorizon(date) ? "text-amber-500" : "text-slate-400"}`} />
+                {!currentUser
+                  ? "Prehľad obsadenosti"
+                  : currentUser.role === "admin"
+                    ? "Bez limitu"
+                    : isDateBeyondBookingHorizon(date)
+                      ? `Náhľad obsadenosti (rez. max. ${formatHorizonDaysSk(bookingHorizonDays)})`
+                      : `Rezervácia max. ${formatHorizonDaysSk(bookingHorizonDays)}`}
               </span>
             </div>
           </div>
@@ -2719,7 +2861,19 @@ export default function NewBookingsCalendar({
           </div>
         </div>
       </main>
-      {datePickerOpen && <DatePicker value={date} min={today} max={maxDate} horizonDays={bookingHorizonDays} onSelect={(selected) => selectDate(dateKey(selected))} onClose={() => setDatePickerOpen(false)} />}
+      {datePickerOpen && (
+        <DatePicker
+          value={date}
+          min={today}
+          max={viewMaxDate}
+          horizonDays={bookingHorizonDays}
+          isAuthenticated={Boolean(currentUser)}
+          isAdmin={currentUser?.role === "admin"}
+          bookingMaxDateKey={bookingMaxDateKey}
+          onSelect={(selected) => selectDate(dateKey(selected))}
+          onClose={() => setDatePickerOpen(false)}
+        />
+      )}
       {auth && (
         <NewBookingAuth
           mode={auth}
