@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Activity, ArrowDownLeft, ArrowLeft, ArrowUpRight, CalendarDays, Clock3, Coins, LayoutDashboard, Loader2, RefreshCw, Sparkles, Trash2 } from "lucide-react";
+import { Activity, ArrowDownLeft, ArrowLeft, ArrowUpRight, CalendarDays, Clock3, Coins, LayoutDashboard, Loader2, RefreshCw, Trash2, Trophy } from "lucide-react";
 import { deleteBookingAction, fetchUserDashboardDataAction, restoreBookingAction } from "@/app/actions/bookings";
 import { createWalletCardPayAction, getWalletHistoryAction, reconcileWalletCheckoutAction } from "@/app/actions/wallet";
 
@@ -39,24 +39,86 @@ type WalletTransaction = {
 
 
 const formatDate = (value: string) => new Intl.DateTimeFormat("sk-SK", { day: "numeric", month: "long", year: "numeric" }).format(new Date(value));
+const formatWeekdayShort = (value: string) => new Intl.DateTimeFormat("sk-SK", { weekday: "short" }).format(new Date(value));
+const formatDayNum = (value: string) => new Intl.DateTimeFormat("sk-SK", { day: "2-digit" }).format(new Date(value));
+const formatMonthShort = (value: string) => new Intl.DateTimeFormat("sk-SK", { month: "short" }).format(new Date(value)).replace(".", "");
 const formatTime = (value: string) => new Intl.DateTimeFormat("sk-SK", { hour: "2-digit", minute: "2-digit" }).format(new Date(value));
 const formatHours = (value = 0) => value.toFixed(1).replace(".0", "");
 const formatEur = (value: number) => new Intl.NumberFormat("sk-SK", { style: "currency", currency: "EUR" }).format(value);
 
-const courtName = (value: string) => value.replace("tennis-clay", "Antuka").replace("badminton", "Bedminton").replace("tennis", "Tenis").replace("squash", "Squash").replace("-", " ");
-
-const statTones = {
-  cyan: "border-cyan-100 from-cyan-50 to-sky-50 text-cyan-700 bg-cyan-100",
-  indigo: "border-indigo-100 from-indigo-50 to-violet-50 text-indigo-700 bg-indigo-100",
-  emerald: "border-emerald-100 from-emerald-50 to-teal-50 text-emerald-700 bg-emerald-100",
+const courtName = (value: string) => {
+  const m = value.match(/^(tennis-clay|badminton|tennis|squash)-(\d+)$/i);
+  if (m) {
+    const sportMap: Record<string, string> = {
+      "tennis-clay": "Tenis antuka",
+      badminton: "Bedminton",
+      tennis: "Tenis indoor",
+      squash: "Squash",
+    };
+    const sportLabel = sportMap[m[1].toLowerCase()] || m[1];
+    return `${sportLabel} · Kurt ${m[2].padStart(2, "0")}`;
+  }
+  return value
+    .replace("tennis-clay", "Tenis antuka")
+    .replace("badminton", "Bedminton")
+    .replace("tennis", "Tenis")
+    .replace("squash", "Squash")
+    .replace("-", " ");
 };
 
-function StatCard({ icon: Icon, label, value }: { icon: typeof Clock3; label: string; value: string; tone?: string }) {
+const statTones = {
+  emerald: {
+    iconWrap: "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80",
+    badge: "bg-emerald-50/80 text-emerald-700",
+  },
+  sky: {
+    iconWrap: "bg-sky-50 text-sky-700 ring-1 ring-sky-200/80",
+    badge: "bg-sky-50/80 text-sky-700",
+  },
+  indigo: {
+    iconWrap: "bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200/80",
+    badge: "bg-indigo-50/80 text-indigo-700",
+  },
+  amber: {
+    iconWrap: "bg-amber-50 text-amber-700 ring-1 ring-amber-200/80",
+    badge: "bg-amber-50/80 text-amber-700",
+  },
+} as const;
+
+type StatTone = keyof typeof statTones;
+
+function StatCard({
+  icon: Icon,
+  label,
+  period,
+  value,
+  tone = "emerald",
+}: {
+  icon: typeof Clock3;
+  label: string;
+  period: string;
+  value: string;
+  tone?: StatTone;
+}) {
+  const palette = statTones[tone];
   return (
-    <div className="rounded-3xl border border-slate-200 bg-white p-5 shadow-xs transition hover:shadow-md">
-      <span className="mb-5 grid h-11 w-11 place-items-center rounded-2xl bg-slate-950 text-white shadow-md shadow-slate-950/20 ring-1 ring-slate-800"><Icon className="h-5 w-5 text-white" /></span>
-      <p className="text-sm font-medium text-slate-500">{label}</p>
-      <strong className="mt-1 block text-3xl font-bold tracking-tight text-slate-950">{value}</strong>
+    <div className="flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-3.5 sm:p-5 shadow-[0_6px_20px_-8px_rgba(15,23,42,0.08)] transition hover:border-slate-300/90 hover:shadow-md">
+      <div className="flex items-center justify-between gap-2">
+        <span className={`grid h-9 w-9 sm:h-10 sm:w-10 shrink-0 place-items-center rounded-xl ${palette.iconWrap}`}>
+          <Icon className="h-4 w-4 sm:h-5 sm:w-5" />
+        </span>
+        <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold tracking-tight ${palette.badge}`}>
+          {period}
+        </span>
+      </div>
+      <div className="mt-3 sm:mt-4">
+        <strong className="block text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 leading-tight">
+          {value}
+        </strong>
+        <p className="mt-0.5 text-[11px] sm:text-xs font-semibold text-slate-500 leading-snug">
+          {label}
+        </p>
+      </div>
     </div>
   );
 }
@@ -66,29 +128,119 @@ function BookingRow({ booking, future, now, cancellationDeadlineHours, onAction 
   const isRescheduled = Boolean(booking.isRescheduled);
   const canCancel = future && !cancelled && !isRescheduled && new Date(booking.start).getTime() > now + cancellationDeadlineHours * 3_600_000;
   return (
-    <div className={`flex flex-col gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center sm:justify-between ${cancelled ? "border-red-100 bg-red-50/60" : "border-slate-100 bg-slate-50/80"}`}>
-      <div>
-        <div className="flex flex-wrap items-center gap-2">
-          <b className="text-sm text-slate-950">{formatDate(booking.start)}</b>
-          {cancelled && <span className="rounded-full bg-red-100 px-2 py-1 text-[9px] font-bold uppercase tracking-wider text-red-600">Zrušené</span>}
-          {isRescheduled && !cancelled && <span className="rounded-full bg-blue-100 px-2 py-1 text-[9px] font-bold uppercase tracking-wider text-blue-700">Presunuté</span>}
-          {future && !cancelled && !isRescheduled && !canCancel && <span className="rounded-full bg-amber-100 px-2 py-1 text-[9px] font-bold uppercase tracking-wider text-amber-700">Zrušenie už nie je možné</span>}
+    <div
+      className={`flex items-center justify-between gap-3 rounded-2xl border p-3 sm:p-4 transition ${
+        cancelled
+          ? "border-red-100 bg-red-50/45"
+          : future
+            ? "border-slate-200/90 bg-slate-50/70 hover:border-slate-300 hover:bg-white"
+            : "border-slate-200/70 bg-slate-50/50"
+      }`}
+    >
+      <div className="flex min-w-0 items-center gap-3">
+        <div
+          className={`flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl border text-center leading-none ${
+            cancelled
+              ? "border-red-200/80 bg-white text-red-500"
+              : future
+                ? "border-emerald-200/90 bg-emerald-50/80 text-emerald-900"
+                : "border-slate-200/90 bg-white text-slate-700"
+          }`}
+        >
+          <span className="text-[15px] font-extrabold tracking-tight">{formatDayNum(booking.start)}</span>
+          <span className="mt-0.5 text-[9px] font-bold uppercase tracking-wider opacity-75">
+            {formatMonthShort(booking.start)}
+          </span>
         </div>
-        <p className="mt-1 text-xs font-semibold uppercase tracking-wider text-slate-500">{courtName(booking.courtId)}</p>
-        {future && !cancelled && isRescheduled && <p className="mt-1 text-[10px] font-medium text-blue-700">Presunutú rezerváciu nie je možné zrušiť</p>}
-        {future && !cancelled && !isRescheduled && !canCancel && <p className="mt-1 text-[10px] font-medium text-amber-700">Menej ako {cancellationDeadlineHours} hodín do začiatku</p>}
+
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <b className={`truncate text-xs sm:text-sm font-extrabold ${cancelled ? "text-slate-400 line-through" : "text-slate-900"}`}>
+              {courtName(booking.courtId)}
+            </b>
+            {cancelled && (
+              <span className="rounded-full bg-red-100 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-red-600">
+                Zrušené
+              </span>
+            )}
+            {isRescheduled && !cancelled && (
+              <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-blue-700">
+                Presunuté
+              </span>
+            )}
+          </div>
+          <p className="mt-0.5 text-xs font-semibold text-slate-600">
+            <span className="capitalize">{formatWeekdayShort(booking.start)}</span> {formatDate(booking.start)} ·{" "}
+            <span className="font-bold text-slate-800">
+              {formatTime(booking.start)} – {formatTime(booking.end)}
+            </span>
+          </p>
+          {future && !cancelled && isRescheduled && (
+            <p className="mt-0.5 text-[10px] font-medium text-blue-700">Presunutú rezerváciu nie je možné zrušiť</p>
+          )}
+          {future && !cancelled && !isRescheduled && !canCancel && (
+            <p className="mt-0.5 text-[10px] font-medium text-amber-700">
+              Zrušenie už nie je možné (menej ako {cancellationDeadlineHours} h do začiatku)
+            </p>
+          )}
+        </div>
       </div>
-      <div className="flex items-center justify-between gap-3 sm:justify-end">
-        <b className={`whitespace-nowrap text-sm ${cancelled ? "text-slate-400 line-through" : "text-slate-800"}`}>{formatTime(booking.start)} – {formatTime(booking.end)}</b>
-        {canCancel && <button onClick={() => onAction({ type: "delete", booking })} className="grid h-9 w-9 place-items-center rounded-xl border border-red-100 bg-white text-red-500 hover:bg-red-50" title="Zrušiť rezerváciu"><Trash2 className="h-4 w-4" /></button>}
-        {future && cancelled && <button onClick={() => onAction({ type: "restore", booking })} className="grid h-9 w-9 place-items-center rounded-xl border border-cyan-100 bg-white text-cyan-600 hover:bg-cyan-50" title="Obnoviť rezerváciu"><RefreshCw className="h-4 w-4" /></button>}
-      </div>
+
+      {(canCancel || (future && cancelled)) && (
+        <div className="shrink-0">
+          {canCancel && (
+            <button
+              onClick={() => onAction({ type: "delete", booking })}
+              className="grid h-9 w-9 cursor-pointer place-items-center rounded-xl border border-red-200/80 bg-white text-red-500 shadow-2xs transition hover:bg-red-50 active:scale-95"
+              title="Zrušiť rezerváciu"
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
+          )}
+          {future && cancelled && (
+            <button
+              onClick={() => onAction({ type: "restore", booking })}
+              className="grid h-9 w-9 cursor-pointer place-items-center rounded-xl border border-cyan-200/80 bg-white text-cyan-600 shadow-2xs transition hover:bg-cyan-50 active:scale-95"
+              title="Obnoviť rezerváciu"
+            >
+              <RefreshCw className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
 
 function BookingSection({ title, empty, bookings, future = false, now, cancellationDeadlineHours, onAction }: { title: string; empty: string; bookings: BookingItem[]; future?: boolean; now: number; cancellationDeadlineHours: number; onAction: (value: PendingAction) => void }) {
-  return <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-[0_15px_45px_rgba(15,23,42,0.06)] sm:p-6"><h2 className="mb-5 text-xl font-bold text-slate-950">{title}</h2>{bookings.length ? <div className="space-y-3">{bookings.map((booking) => <BookingRow key={booking.id} booking={booking} future={future} now={now} cancellationDeadlineHours={cancellationDeadlineHours} onAction={onAction} />)}</div> : <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 p-8 text-center text-sm text-slate-500">{empty}</div>}</section>;
+  return (
+    <section className="rounded-2xl sm:rounded-3xl border border-slate-200/90 bg-white p-4 sm:p-6 shadow-[0_8px_28px_-10px_rgba(15,23,42,0.08)]">
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <h2 className="text-base sm:text-lg font-extrabold tracking-tight text-slate-900">{title}</h2>
+        <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-600">
+          {bookings.length}
+        </span>
+      </div>
+      {bookings.length ? (
+        <div className="space-y-2.5">
+          {bookings.map((booking) => (
+            <BookingRow
+              key={booking.id}
+              booking={booking}
+              future={future}
+              now={now}
+              cancellationDeadlineHours={cancellationDeadlineHours}
+              onAction={onAction}
+            />
+          ))}
+        </div>
+      ) : (
+        <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/80 p-6 text-center text-xs sm:text-sm font-medium text-slate-500">
+          {empty}
+        </div>
+      )}
+    </section>
+  );
 }
 
 function WalletHistory({ balanceEur, transactions }: { balanceEur: number; transactions: WalletTransaction[] }) {
@@ -196,6 +348,15 @@ function UserDashboardPage({ currentUser }: { currentUser: SessionPayload }) {
 
   const future = useMemo(() => bookings.filter((item) => new Date(item.start).getTime() > now).sort((a, b) => +new Date(a.start) - +new Date(b.start)), [bookings, now]);
   const past = useMemo(() => bookings.filter((item) => new Date(item.start).getTime() <= now).sort((a, b) => +new Date(b.start) - +new Date(a.start)), [bookings, now]);
+  const totalPlayedHours = useMemo(
+    () =>
+      past.reduce((sum, item) => {
+        if (item.status === "cancelled") return sum;
+        const dur = (new Date(item.end).getTime() - new Date(item.start).getTime()) / 3_600_000;
+        return sum + (dur > 0 ? dur : 0);
+      }, 0),
+    [past]
+  );
 
   const confirm = async () => {
     if (!pending) return;
@@ -209,36 +370,65 @@ function UserDashboardPage({ currentUser }: { currentUser: SessionPayload }) {
   return (
     <div className="min-h-screen bg-[#f4f7f5] text-slate-900" style={{ fontFamily: "var(--font-inter), sans-serif" }}>
       <NewBookingsHeader currentUser={currentUser} activeTab="stats" />
-      <main className="mx-auto max-w-[1400px] px-4 py-6 sm:px-6 lg:py-8 font-sans">
-        <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <main className="mx-auto max-w-[1400px] px-3.5 py-5 sm:px-6 sm:py-7 lg:py-8 font-sans">
+        <div className="mb-5 sm:mb-7 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <span className="mb-3 inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-100 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-800">
-              <LayoutDashboard className="h-3.5 w-3.5 text-slate-950" /> Moje rezervácie a štatistika
+            <span className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-slate-200/90 bg-white px-3 py-1 text-[10px] font-bold uppercase tracking-[0.13em] text-slate-600 shadow-2xs">
+              <LayoutDashboard className="h-3.5 w-3.5 text-slate-800" /> Moje rezervácie a štatistika
             </span>
-            <h1 className="text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">Vitaj, {currentUser.name}</h1>
-            <p className="mt-1.5 text-sm text-slate-500">Tvoje rezervácie a osobná športová štatistika.</p>
+            <h1 className="text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl lg:text-4xl">
+              Vitaj, {currentUser.name}
+            </h1>
+            <p className="mt-1 text-xs sm:text-sm text-slate-500">
+              Tvoje rezervácie a osobná športová štatistika.
+            </p>
           </div>
           <div className="flex items-center gap-2.5">
             <Link
               href="/newbookings"
-              className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs sm:text-sm font-bold text-slate-700 shadow-xs transition hover:bg-slate-50 self-start sm:self-auto cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-200/90 bg-white px-3.5 py-2 text-xs sm:text-sm font-bold text-slate-700 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50 self-start sm:self-auto cursor-pointer"
             >
               <ArrowLeft className="h-4 w-4" />
               Späť na kalendár
             </Link>
           </div>
         </div>
-        {error && <button onClick={() => setError("")} className="mb-6 w-full rounded-2xl border border-red-200 bg-red-50 p-4 text-left text-sm font-semibold text-red-700">{error}</button>}
+        {error && <button onClick={() => setError("")} className="mb-5 w-full rounded-2xl border border-red-200 bg-red-50 p-4 text-left text-sm font-semibold text-red-700">{error}</button>}
         {loading && !bookings.length ? (
-          <div className="grid min-h-[360px] place-items-center"><Loader2 className="h-8 w-8 animate-spin text-cyan-600" /></div>
+          <div className="grid min-h-[320px] place-items-center"><Loader2 className="h-8 w-8 animate-spin text-emerald-600" /></div>
         ) : (
-          <div className="space-y-8">
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              <StatCard icon={Clock3} label="Odohrané tento mesiac" value={`${formatHours(stats.pastHoursThisMonth)} hod.`} tone="cyan" />
-              <StatCard icon={CalendarDays} label="Naplánované tento mesiac" value={`${formatHours(stats.futureHoursThisMonth)} hod.`} tone="indigo" />
-              <StatCard icon={Activity} label="Počet rezervácií tento mesiac" value={String(stats.totalBookings || 0)} tone="emerald" />
+          <div className="space-y-5 sm:space-y-7">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-4">
+              <StatCard
+                icon={Clock3}
+                label="Odohrané hodiny"
+                period="Tento mesiac"
+                value={`${formatHours(stats.pastHoursThisMonth)} hod.`}
+                tone="emerald"
+              />
+              <StatCard
+                icon={CalendarDays}
+                label="Naplánované hodiny"
+                period="Tento mesiac"
+                value={`${formatHours(stats.futureHoursThisMonth)} hod.`}
+                tone="sky"
+              />
+              <StatCard
+                icon={Activity}
+                label="Počet rezervácií"
+                period="Tento mesiac"
+                value={String(stats.totalBookings || 0)}
+                tone="indigo"
+              />
+              <StatCard
+                icon={Trophy}
+                label="Odohrané spolu"
+                period="Celkovo"
+                value={`${formatHours(totalPlayedHours)} hod.`}
+                tone="amber"
+              />
             </div>
-            <div className="grid gap-6 lg:grid-cols-2">
+            <div className="grid gap-4 sm:gap-6 lg:grid-cols-2">
               <BookingSection title="Nadchádzajúce termíny" empty="Nemáš žiadne aktívne rezervácie." bookings={future} future now={now} cancellationDeadlineHours={cancellationDeadlineHours} onAction={setPending} />
               <BookingSection title="História rezervácií" empty="Zatiaľ nemáš históriu rezervácií." bookings={past} now={now} cancellationDeadlineHours={cancellationDeadlineHours} onAction={setPending} />
             </div>
