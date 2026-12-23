@@ -589,6 +589,16 @@ export default function NewBookingsCalendar({
   const adminMenuRef = useRef<HTMLDivElement>(null);
   const [sportMenuOpen, setSportMenuOpen] = useState(false);
   const sportMenuRef = useRef<HTMLDivElement>(null);
+  const [isEmbeddedMobileApp, setIsEmbeddedMobileApp] = useState(false);
+
+  useEffect(() => {
+    if (
+      Boolean((window as unknown as Record<string, unknown>).__NTC_MOBILE_APP) ||
+      /NtcRezervacieMobileApp/i.test(window.navigator?.userAgent || "")
+    ) {
+      setIsEmbeddedMobileApp(true);
+    }
+  }, []);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent | TouchEvent) => {
@@ -2646,10 +2656,14 @@ export default function NewBookingsCalendar({
           </div>
         </div>
 
-        {/* Samostatná kontrastná NTC ovládacia karta nad kalendárom */}
+        {/* Samostatná ovládacia karta nad kalendárom (tmavomodrá v mobilnej appke, svetlá vo farbách kalendára na mobilnom/desktop webe) */}
         <div
           data-ntc-controls-card="true"
-          className="relative z-30 mb-3.5 sm:mb-5 rounded-[22px] sm:rounded-3xl border border-slate-800/90 bg-gradient-to-br from-[#0B1528] via-[#0F1D36] to-[#132342] p-3.5 sm:p-5 text-white shadow-[0_14px_34px_-12px_rgba(7,14,31,0.45)] md:border-slate-200/90 md:bg-none md:bg-white md:text-slate-900 md:shadow-[0_2px_14px_rgba(15,23,42,0.06)]"
+          className={`relative z-30 mb-3.5 sm:mb-5 rounded-[22px] sm:rounded-3xl p-3.5 sm:p-5 ${
+            isEmbeddedMobileApp
+              ? "border border-slate-800/90 bg-gradient-to-br from-[#0B1528] via-[#0F1D36] to-[#132342] text-white shadow-[0_14px_34px_-12px_rgba(7,14,31,0.45)]"
+              : "border border-slate-300/85 bg-white text-slate-900 shadow-[0_10px_28px_-10px_rgba(15,23,42,0.10)]"
+          }`}
         >
           {reschedulingBooking && (
             <div className="mb-3 sm:mb-4 rounded-xl sm:rounded-2xl border-2 border-emerald-500 bg-emerald-50/95 p-3 sm:p-4 text-slate-900 shadow-sm">
@@ -2691,7 +2705,7 @@ export default function NewBookingsCalendar({
             </div>
           )}
 
-          {/* Mobilný a appkový dropdown "Vyber šport:" v NTC štýle */}
+          {/* Mobilný a appkový dropdown "Vyber šport:" */}
           <div ref={sportMenuRef} data-ntc-sport-dropdown="true" className="relative md:hidden">
             <button
               type="button"
@@ -2700,17 +2714,35 @@ export default function NewBookingsCalendar({
               onClick={() => setSportMenuOpen((prev) => !prev)}
               aria-haspopup="listbox"
               aria-expanded={sportMenuOpen}
-              className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-white/12 bg-white/[0.07] px-3.5 py-2.5 text-left transition active:scale-[0.99]"
+              className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5 text-left transition active:scale-[0.99] ${
+                isEmbeddedMobileApp
+                  ? "border border-white/12 bg-white/[0.07]"
+                  : "border border-slate-200/95 bg-[#f1f5f9] hover:border-slate-300"
+              }`}
             >
               <div className="min-w-0">
-                <span className="block text-[10px] font-bold uppercase tracking-[0.09em] text-slate-400">
+                <span
+                  className={`block text-[10px] font-bold uppercase tracking-[0.09em] ${
+                    isEmbeddedMobileApp ? "text-slate-400" : "text-slate-500"
+                  }`}
+                >
                   Vyber šport:
                 </span>
-                <span className="mt-0.5 block truncate text-[15px] font-extrabold tracking-tight text-white">
+                <span
+                  className={`mt-0.5 block truncate text-[15px] font-extrabold tracking-tight ${
+                    isEmbeddedMobileApp ? "text-white" : "text-slate-800"
+                  }`}
+                >
                   {sports.find((s) => s.id === sport)?.label ?? "Bedminton"}
                 </span>
               </div>
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#84CC16]/15 text-[#84CC16] ring-1 ring-[#84CC16]/30">
+              <span
+                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
+                  isEmbeddedMobileApp
+                    ? "bg-[#84CC16]/15 text-[#84CC16] ring-1 ring-[#84CC16]/30"
+                    : "bg-emerald-100/90 text-emerald-800 ring-1 ring-emerald-300/75"
+                }`}
+              >
                 <ChevronDown
                   className={`h-4 w-4 transition-transform duration-200 ${
                     sportMenuOpen ? "rotate-180" : ""
@@ -2723,7 +2755,11 @@ export default function NewBookingsCalendar({
               <div
                 role="listbox"
                 aria-label="Vyber šport"
-                className="absolute left-0 right-0 top-full z-50 mt-2 overflow-hidden rounded-2xl border border-slate-700/90 bg-[#0F1B33] p-1.5 shadow-[0_20px_48px_-10px_rgba(4,10,24,0.65)]"
+                className={`absolute left-0 right-0 top-full z-50 mt-2 overflow-hidden rounded-2xl p-1.5 ${
+                  isEmbeddedMobileApp
+                    ? "border border-slate-700/90 bg-[#0F1B33] shadow-[0_20px_48px_-10px_rgba(4,10,24,0.65)]"
+                    : "border border-slate-200 bg-white shadow-[0_18px_40px_-10px_rgba(15,23,42,0.18)]"
+                }`}
               >
                 <div className="flex flex-col gap-1">
                   {sports.map((item) => {
@@ -2743,15 +2779,23 @@ export default function NewBookingsCalendar({
                         }}
                         className={`flex w-full items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-left text-sm font-bold transition ${
                           isSelected
-                            ? "bg-[#84CC16] text-slate-950"
+                            ? isEmbeddedMobileApp
+                              ? "bg-[#84CC16] text-slate-950"
+                              : "bg-emerald-100/90 text-emerald-950 ring-1 ring-emerald-300/75"
                             : isSportLocked
-                              ? "cursor-not-allowed text-slate-500 opacity-50"
-                              : "cursor-pointer text-slate-100 hover:bg-white/10 active:bg-white/15"
+                              ? "cursor-not-allowed text-slate-400 opacity-50"
+                              : isEmbeddedMobileApp
+                                ? "cursor-pointer text-slate-100 hover:bg-white/10 active:bg-white/15"
+                                : "cursor-pointer text-slate-700 hover:bg-slate-100 active:bg-slate-200/70"
                         }`}
                       >
                         <span>{item.label}</span>
                         {isSelected ? (
-                          <Check className="h-4 w-4 shrink-0 text-slate-950" />
+                          <Check
+                            className={`h-4 w-4 shrink-0 ${
+                              isEmbeddedMobileApp ? "text-slate-950" : "text-emerald-700"
+                            }`}
+                          />
                         ) : isSportLocked ? (
                           <span className="text-[10px] font-semibold text-slate-400">Uzamknuté</span>
                         ) : null}
@@ -2790,11 +2834,21 @@ export default function NewBookingsCalendar({
           {/* Navigácia dátumu a režimu zobrazenia */}
           <div className="mt-2.5 flex flex-col gap-2.5 md:mt-4 md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-3 md:border-t md:border-slate-100 md:pt-4">
             {/* Hero date navigator */}
-            <div className="flex w-full items-center justify-between gap-1 rounded-2xl border border-white/10 bg-[#070E1F]/70 p-1.5 md:order-2 md:w-auto md:flex-initial md:gap-1.5 md:rounded-full md:border-0 md:bg-slate-100/90 md:p-1">
+            <div
+              className={`flex w-full items-center justify-between gap-1 rounded-2xl p-1.5 md:order-2 md:w-auto md:flex-initial md:gap-1.5 md:rounded-full md:border-0 md:bg-slate-100/90 md:p-1 ${
+                isEmbeddedMobileApp
+                  ? "border border-white/10 bg-[#070E1F]/70"
+                  : "border border-slate-200/95 bg-[#f1f5f9]"
+              }`}
+            >
               <button
                 type="button"
                 onClick={() => moveDate(-7)}
-                className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl text-slate-400 transition hover:bg-white/10 hover:text-white active:scale-95 md:rounded-full md:hover:bg-white md:hover:text-slate-700"
+                className={`flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl transition active:scale-95 md:rounded-full md:hover:bg-white md:hover:text-slate-700 ${
+                  isEmbeddedMobileApp
+                    ? "text-slate-400 hover:bg-white/10 hover:text-white"
+                    : "text-slate-400 hover:bg-white hover:text-slate-700"
+                }`}
                 aria-label="Predchádzajúci týždeň (-7 dní)"
                 title="Predchádzajúci týždeň (-7 dní)"
               >
@@ -2803,7 +2857,11 @@ export default function NewBookingsCalendar({
               <button
                 type="button"
                 onClick={() => moveDate(-1)}
-                className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-white/12 text-white transition active:scale-95 md:rounded-full md:bg-white md:text-slate-700 md:shadow-2xs md:ring-1 md:ring-slate-200/80 md:hover:bg-slate-50"
+                className={`flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl transition active:scale-95 md:rounded-full md:bg-white md:text-slate-700 md:shadow-2xs md:ring-1 md:ring-slate-200/80 md:hover:bg-slate-50 ${
+                  isEmbeddedMobileApp
+                    ? "bg-white/12 text-white"
+                    : "bg-white text-slate-700 shadow-2xs ring-1 ring-slate-200/80 hover:bg-slate-50"
+                }`}
                 aria-label="Predchádzajúci deň"
                 title="Predchádzajúci deň"
               >
@@ -2812,10 +2870,18 @@ export default function NewBookingsCalendar({
               <button
                 type="button"
                 onClick={() => setDatePickerOpen(true)}
-                className="flex h-8 min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl px-2 text-center text-[13px] font-extrabold tracking-tight text-white transition hover:bg-white/10 md:min-w-[230px] md:flex-initial md:rounded-full md:text-sm md:text-slate-900 md:hover:bg-white/80"
+                className={`flex h-8 min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl px-2 text-center text-[13px] font-extrabold tracking-tight transition md:min-w-[230px] md:flex-initial md:rounded-full md:text-sm md:text-slate-900 md:hover:bg-white/80 ${
+                  isEmbeddedMobileApp
+                    ? "text-white hover:bg-white/10"
+                    : "text-slate-800 hover:bg-white/85"
+                }`}
                 aria-haspopup="dialog"
               >
-                <CalendarDays className="h-4 w-4 shrink-0 text-[#84CC16] md:text-slate-500" />
+                <CalendarDays
+                  className={`h-4 w-4 shrink-0 md:text-slate-500 ${
+                    isEmbeddedMobileApp ? "text-[#84CC16]" : "text-emerald-600"
+                  }`}
+                />
                 <span className="truncate">
                   {viewMode === "week" ? (
                     `${new Intl.DateTimeFormat("sk-SK", { day: "numeric", month: "numeric" }).format(date)} – ${new Intl.DateTimeFormat("sk-SK", { day: "numeric", month: "numeric", year: "numeric" }).format(weekEndDate)}`
@@ -2832,7 +2898,11 @@ export default function NewBookingsCalendar({
               <button
                 type="button"
                 onClick={() => moveDate(1)}
-                className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-white/12 text-white transition active:scale-95 md:rounded-full md:bg-white md:text-slate-700 md:shadow-2xs md:ring-1 md:ring-slate-200/80 md:hover:bg-slate-50"
+                className={`flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl transition active:scale-95 md:rounded-full md:bg-white md:text-slate-700 md:shadow-2xs md:ring-1 md:ring-slate-200/80 md:hover:bg-slate-50 ${
+                  isEmbeddedMobileApp
+                    ? "bg-white/12 text-white"
+                    : "bg-white text-slate-700 shadow-2xs ring-1 ring-slate-200/80 hover:bg-slate-50"
+                }`}
                 aria-label="Nasledujúci deň"
                 title="Nasledujúci deň"
               >
@@ -2841,7 +2911,11 @@ export default function NewBookingsCalendar({
               <button
                 type="button"
                 onClick={() => moveDate(7)}
-                className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl text-slate-400 transition hover:bg-white/10 hover:text-white active:scale-95 md:rounded-full md:hover:bg-white md:hover:text-slate-700"
+                className={`flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl transition active:scale-95 md:rounded-full md:hover:bg-white md:hover:text-slate-700 ${
+                  isEmbeddedMobileApp
+                    ? "text-slate-400 hover:bg-white/10 hover:text-white"
+                    : "text-slate-400 hover:bg-white hover:text-slate-700"
+                }`}
                 aria-label="Nasledujúci týždeň (+7 dní)"
                 title="Nasledujúci týždeň (+7 dní)"
               >
@@ -2855,17 +2929,31 @@ export default function NewBookingsCalendar({
                   setDate(new Date());
                   setTimeout(() => scrollToCurrentTime(true), 60);
                 }}
-                className="shrink-0 cursor-pointer rounded-xl border border-[#84CC16]/40 bg-[#84CC16]/12 px-4 py-1.5 text-xs font-extrabold text-[#A3E635] transition active:scale-95 md:rounded-full md:border-slate-200 md:bg-white md:py-2 md:text-sm md:font-bold md:text-slate-700 md:shadow-2xs md:hover:border-slate-300 md:hover:bg-slate-50"
+                className={`shrink-0 cursor-pointer rounded-xl px-4 py-1.5 text-xs font-extrabold transition active:scale-95 md:rounded-full md:border-slate-200 md:bg-white md:py-2 md:text-sm md:font-bold md:text-slate-700 md:shadow-2xs md:hover:border-slate-300 md:hover:bg-slate-50 ${
+                  isEmbeddedMobileApp
+                    ? "border border-[#84CC16]/40 bg-[#84CC16]/12 text-[#A3E635]"
+                    : "border border-emerald-300/80 bg-emerald-100/80 text-emerald-800 hover:bg-emerald-100"
+                }`}
               >
                 Dnes
               </button>
-              <div className="inline-flex rounded-xl border border-white/10 bg-[#070E1F]/70 p-1 md:rounded-full md:border-0 md:bg-slate-100/90">
+              <div
+                className={`inline-flex rounded-xl p-1 md:rounded-full md:border-0 md:bg-slate-100/90 ${
+                  isEmbeddedMobileApp
+                    ? "border border-white/10 bg-[#070E1F]/70"
+                    : "border border-slate-200/95 bg-[#f1f5f9]"
+                }`}
+              >
                 <button
                   type="button"
                   onClick={() => startTransition(() => setViewMode("day"))}
                   className={`cursor-pointer rounded-lg px-3.5 py-1 text-xs font-extrabold transition md:rounded-full md:py-1.5 ${viewMode === "day"
-                    ? "bg-[#84CC16] text-slate-950 shadow-xs md:bg-slate-900 md:text-white"
-                    : "text-slate-300 hover:text-white md:text-slate-500 md:hover:text-slate-900"
+                    ? isEmbeddedMobileApp
+                      ? "bg-[#84CC16] text-slate-950 shadow-xs"
+                      : "bg-white text-slate-900 shadow-xs ring-1 ring-slate-200/80 md:bg-slate-900 md:text-white md:ring-0"
+                    : isEmbeddedMobileApp
+                      ? "text-slate-300 hover:text-white"
+                      : "text-slate-500 hover:text-slate-900"
                     }`}
                 >
                   1 deň
@@ -2881,8 +2969,12 @@ export default function NewBookingsCalendar({
                     });
                   }}
                   className={`cursor-pointer rounded-lg px-3.5 py-1 text-xs font-extrabold transition md:rounded-full md:py-1.5 ${viewMode === "week"
-                    ? "bg-[#84CC16] text-slate-950 shadow-xs md:bg-slate-900 md:text-white"
-                    : "text-slate-300 hover:text-white md:text-slate-500 md:hover:text-slate-900"
+                    ? isEmbeddedMobileApp
+                      ? "bg-[#84CC16] text-slate-950 shadow-xs"
+                      : "bg-white text-slate-900 shadow-xs ring-1 ring-slate-200/80 md:bg-slate-900 md:text-white md:ring-0"
+                    : isEmbeddedMobileApp
+                      ? "text-slate-300 hover:text-white"
+                      : "text-slate-500 hover:text-slate-900"
                     }`}
                 >
                   Dnes + 7 dní
