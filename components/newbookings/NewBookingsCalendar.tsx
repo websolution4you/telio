@@ -2740,7 +2740,7 @@ export default function NewBookingsCalendar({
                 className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
                   isEmbeddedMobileApp
                     ? "bg-[#84CC16]/15 text-[#84CC16] ring-1 ring-[#84CC16]/30"
-                    : "bg-emerald-100/90 text-emerald-800 ring-1 ring-emerald-300/75"
+                    : "bg-slate-200/85 text-slate-700 ring-1 ring-slate-300/80"
                 }`}
               >
                 <ChevronDown
@@ -2781,7 +2781,7 @@ export default function NewBookingsCalendar({
                           isSelected
                             ? isEmbeddedMobileApp
                               ? "bg-[#84CC16] text-slate-950"
-                              : "bg-emerald-100/90 text-emerald-950 ring-1 ring-emerald-300/75"
+                              : "bg-slate-200/85 text-slate-900 ring-1 ring-slate-300/80"
                             : isSportLocked
                               ? "cursor-not-allowed text-slate-400 opacity-50"
                               : isEmbeddedMobileApp
@@ -2793,7 +2793,7 @@ export default function NewBookingsCalendar({
                         {isSelected ? (
                           <Check
                             className={`h-4 w-4 shrink-0 ${
-                              isEmbeddedMobileApp ? "text-slate-950" : "text-emerald-700"
+                              isEmbeddedMobileApp ? "text-slate-950" : "text-slate-700"
                             }`}
                           />
                         ) : isSportLocked ? (
@@ -2932,7 +2932,7 @@ export default function NewBookingsCalendar({
                 className={`shrink-0 cursor-pointer rounded-xl px-4 py-1.5 text-xs font-extrabold transition active:scale-95 md:rounded-full md:border-slate-200 md:bg-white md:py-2 md:text-sm md:font-bold md:text-slate-700 md:shadow-2xs md:hover:border-slate-300 md:hover:bg-slate-50 ${
                   isEmbeddedMobileApp
                     ? "border border-[#84CC16]/40 bg-[#84CC16]/12 text-[#A3E635]"
-                    : "border border-emerald-300/80 bg-emerald-100/80 text-emerald-800 hover:bg-emerald-100"
+                    : "border border-slate-200/95 bg-[#f1f5f9] text-slate-700 hover:bg-slate-200/75"
                 }`}
               >
                 Dnes
