@@ -7,6 +7,7 @@ import { deleteBookingAction, fetchUserDashboardDataAction, restoreBookingAction
 import { createWalletCardPayAction, getWalletHistoryAction, reconcileWalletCheckoutAction } from "@/app/actions/wallet";
 
 import type { SessionPayload } from "@/lib/auth/bookingAuth";
+import { useModalBackDismiss } from "@/lib/hooks/useModalBackDismiss";
 import NewBookingsAdminDashboard from "./NewBookingsAdminDashboard";
 
 type BookingItem = {
@@ -171,6 +172,7 @@ function UserDashboardPage({ currentUser }: { currentUser: SessionPayload }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [pending, setPending] = useState<PendingAction>(null);
+  useModalBackDismiss(Boolean(pending), () => setPending(null));
   const [now] = useState(() => Date.now());
 
   const loadData = useCallback(async () => {

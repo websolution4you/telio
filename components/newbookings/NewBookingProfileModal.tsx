@@ -21,6 +21,7 @@ import {
 import { updateProfileDetailsAction, changePasswordAction } from "@/app/actions/auth";
 import type { BookingUser } from "@/lib/auth/bookingAuth";
 import type { HeaderUser } from "./NewBookingsHeader";
+import { useModalBackDismiss } from "@/lib/hooks/useModalBackDismiss";
 
 type NewBookingProfileModalProps = {
   currentUser: HeaderUser;
@@ -44,6 +45,7 @@ export default function NewBookingProfileModal({
   onClose,
   onUserUpdated,
 }: NewBookingProfileModalProps) {
+  useModalBackDismiss(isOpen, onClose);
   const [activeTab, setActiveTab] = useState<"profile" | "password">("profile");
 
   // Profile state

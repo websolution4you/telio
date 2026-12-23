@@ -10,6 +10,7 @@ import {
   resendVerificationEmailAction,
 } from "@/app/actions/auth";
 import type { BookingUser } from "@/lib/auth/bookingAuth";
+import { useModalBackDismiss } from "@/lib/hooks/useModalBackDismiss";
 
 type NewBookingAuthProps = {
   mode: "login" | "register" | "forgot" | "reset";
@@ -39,6 +40,7 @@ export default function NewBookingAuth({
   onClose,
   onSuccess,
 }: NewBookingAuthProps) {
+  useModalBackDismiss(true, onClose);
   const [mode, setMode] = useState<"login" | "register" | "forgot" | "reset">(initialMode);
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");

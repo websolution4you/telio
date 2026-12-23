@@ -10,6 +10,7 @@ import { ThreeDChartIcon, ThreeDSettingsIcon, ThreeDUserAvatarIcon } from "@/com
 import { createBookingAction, createRecurringBookingAction, deleteBookingAction, fetchAuthorizedCalendarItemsAction, fetchMyRolePolicyAction, fetchPublicAvailabilityAction, rescheduleBookingAction } from "@/app/actions/bookings";
 import { logoutAction, verifyEmailWithTokenAction } from "@/app/actions/auth";
 import { createWalletCardPayAction, createWalletCheckoutAction, getWalletAction, reconcileWalletCardPayAction, reconcileWalletCheckoutAction } from "@/app/actions/wallet";
+import { useModalBackDismiss } from "@/lib/hooks/useModalBackDismiss";
 
 import { supabase } from "@/lib/supabase";
 import type { BookingUser } from "@/lib/auth/bookingAuth";
@@ -105,6 +106,7 @@ function DatePicker({
   onSelect: (date: Date) => void;
   onClose: () => void;
 }) {
+  useModalBackDismiss(true, onClose);
   const [month, setMonth] = useState(() => new Date(value.getFullYear(), value.getMonth(), 1));
   const firstGridDay = useMemo(() => {
     const first = new Date(month);
@@ -465,6 +467,11 @@ export default function NewBookingsCalendar({
   const [rescheduleSlot, setRescheduleSlot] = useState<{ courtId: string; date: Date; hour: number } | null>(null);
   const [rescheduleLoading, setRescheduleLoading] = useState(false);
   const [rescheduleError, setRescheduleError] = useState("");
+  useModalBackDismiss(Boolean(reschedulingBooking), () => {
+    setReschedulingBooking(null);
+    setRescheduleSlot(null);
+    setRescheduleError("");
+  });
   const [notice, setNotice] = useState("");
   const [title, setTitle] = useState("");
   const [phone, setPhone] = useState("");

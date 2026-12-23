@@ -19,6 +19,7 @@ import {
   type AdminReservationCategory,
   DEFAULT_ADMIN_CATEGORIES,
 } from "@/lib/bookings/categoryTypes";
+import { useModalBackDismiss } from "@/lib/hooks/useModalBackDismiss";
 
 export const ADMIN_BLOCK_OPTIONS = DEFAULT_ADMIN_CATEGORIES.map((c) => ({
   value: c.name,
@@ -175,6 +176,7 @@ export function formatCourtDisplayName(court?: Court): string {
 }
 
 export function CreateBookingDialog(props: CreateDialogProps) {
+  useModalBackDismiss(true, props.onClose);
   const [adminBlockTypeOpen, setAdminBlockTypeOpen] = useState(false);
   const [showCustomTopUp, setShowCustomTopUp] = useState(false);
   const [customTopUpInput, setCustomTopUpInput] = useState("");
@@ -881,6 +883,7 @@ export function BookingDetailDialog({
   onNavigateToDate,
   onSubSlotsUpdated,
 }: DetailProps) {
+  useModalBackDismiss(true, onClose);
   const [activeItem, setActiveItem] = useState<DetailCalendarItem>(detailItem);
   const [seriesItems, setSeriesItems] = useState<DetailCalendarItem[]>([]);
   const [fetchingSeries, setFetchingSeries] = useState(false);
@@ -1505,6 +1508,9 @@ export function RescheduleConfirmDialog({
   onCancel: () => void;
   onConfirm: () => void;
 }) {
+  useModalBackDismiss(true, () => {
+    if (!loading) onCancel();
+  });
   useEffect(() => {
     document.body.style.overflow = "hidden";
     return () => {
@@ -1628,6 +1634,9 @@ export function DeleteDialog({
   onCancel: () => void;
   onConfirm: (deleteEntireSeries: boolean) => void;
 }) {
+  useModalBackDismiss(true, () => {
+    if (!loading) onCancel();
+  });
   const [deleteSeries, setDeleteSeries] = useState(false);
 
   useEffect(() => {
@@ -1767,6 +1776,7 @@ export function SeriesOverviewDialog({
   onCancelSingleBooking: (bookingId: string) => Promise<void>;
   onCancelEntireSeries: (recurringGroupId: string, selectedTargetItem?: DetailCalendarItem | null) => Promise<void>;
 }) {
+  useModalBackDismiss(true, onClose);
   const [seriesItems, setSeriesItems] = useState<DetailCalendarItem[]>([]);
   const seriesBookings = useMemo(() => seriesItems.map((i) => i.booking), [seriesItems]);
   const [fetching, setFetching] = useState(true);

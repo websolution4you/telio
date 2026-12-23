@@ -23,6 +23,7 @@ import { openingHours } from "@/lib/bookings/mockBookings";
 import { fetchAuthorizedCalendarItemsAction, fetchPublicAvailabilityAction, createBookingAction, deleteBookingAction } from "@/app/actions/bookings";
 import { supabase } from "@/lib/supabase";
 import { useLang } from "@/lib/i18n";
+import { useModalBackDismiss } from "@/lib/hooks/useModalBackDismiss";
 import {
   type CalendarAccessMode,
   type CalendarItem,
@@ -554,6 +555,9 @@ export default function BookingCalendar({ courts, initialItems, initialAccessMod
 
   const [confirmModal, setConfirmModal] = useState<{ isOpen: boolean; bookingId?: string; message?: string; isError?: boolean }>({ isOpen: false });
   const [infoModalItem, setInfoModalItem] = useState<OwnBookingCalendarItem | StaffBookingCalendarItem | null>(null);
+  useModalBackDismiss(isModalOpen, () => setIsModalOpen(false));
+  useModalBackDismiss(Boolean(infoModalItem), () => setInfoModalItem(null));
+  useModalBackDismiss(confirmModal.isOpen, () => setConfirmModal((prev) => ({ ...prev, isOpen: false })));
 
   const handleDeleteBookingClick = (id: string, e: React.MouseEvent) => {
     e.stopPropagation();

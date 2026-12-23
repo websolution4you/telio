@@ -6,6 +6,7 @@ import { ArrowLeft, BarChart3, CalendarDays, Check, Loader2, Users, Wrench, X } 
 import { createBookingAction, fetchAdminDashboardDataAction, fetchCourtHeatmapAction, type HeatmapCell, type CourtStatSummary } from "@/app/actions/bookings";
 import { courts as ntcCourts, type SportType } from "@/lib/bookings/mockBookings";
 import AdminCallHistory from "./AdminCallHistory";
+import { useModalBackDismiss } from "@/lib/hooks/useModalBackDismiss";
 
 type Booking = { id: string; courtId: string; customerName: string; start: string; end: string; status: "confirmed" | "blocked" | "cancelled"; price?: number };
 type Customer = { name: string; hours: number; count: number; revenue: number };
@@ -43,6 +44,7 @@ export default function NewBookingsAdminDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [modal, setModal] = useState(false);
+  useModalBackDismiss(modal, () => setModal(false));
   const [form, setForm] = useState({ courtId: "badminton-1", date: "", start: "07:00", end: "09:00" });
   const [now] = useState(() => Date.now());
 
