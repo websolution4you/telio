@@ -292,6 +292,8 @@ function getBrowserModalHistoryController(): ModalHistoryController | null {
   if (typeof window === "undefined") return null;
   if (!singletonController) {
     singletonController = createModalHistoryController(window);
+    (window as unknown as Record<string, unknown>).__telioHasOpenModal = () =>
+      singletonController ? singletonController.getActiveDepth() > 0 : false;
   }
   return singletonController;
 }

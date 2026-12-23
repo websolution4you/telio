@@ -1,10 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowUpRight, CalendarDays, CalendarSync, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Clock, Coins, LayoutDashboard, LogIn, LogOut, Palette, Plus, Receipt, Repeat, Settings, ShieldCheck, Sparkles, UserPlus, Users, X } from "lucide-react";
+import { ArrowUpRight, CalendarDays, CalendarSync, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Clock, Coins, LayoutDashboard, LogIn, LogOut, Palette, Plus, Receipt, Repeat, Settings, ShieldCheck, Sparkles, UserPlus, Users, X } from "lucide-react";
 import TennisBallAvatar from "@/components/icons/TennisBallAvatar";
 import { ThreeDChartIcon, ThreeDSettingsIcon, ThreeDUserAvatarIcon } from "@/components/icons/ThreeDNavIcons";
 import { createBookingAction, createRecurringBookingAction, deleteBookingAction, fetchAuthorizedCalendarItemsAction, fetchMyRolePolicyAction, fetchPublicAvailabilityAction, rescheduleBookingAction } from "@/app/actions/bookings";
@@ -64,12 +64,18 @@ const sports: { id: SportType; label: string }[] = [
 ];
 
 const dateKey = (date: Date) => getBratislavaDateKey(date);
-const formatTime = (value: string) => new Intl.DateTimeFormat("sk-SK", { timeZone: "Europe/Bratislava", hour: "2-digit", minute: "2-digit" }).format(new Date(value));
+const SK_TIME_FMT = new Intl.DateTimeFormat("sk-SK", { timeZone: "Europe/Bratislava", hour: "2-digit", minute: "2-digit" });
+const SK_COMPACT_TIME_FMT = new Intl.DateTimeFormat("sk-SK", { timeZone: "Europe/Bratislava", hour: "numeric", minute: "numeric" });
+const EN_BRATISLAVA_TIME_FMT = new Intl.DateTimeFormat("en-US", { timeZone: "Europe/Bratislava", hour: "numeric", minute: "numeric", hourCycle: "h23" });
+const SK_LONG_DAY_FMT = new Intl.DateTimeFormat("sk-SK", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+const SK_SHORT_DAY_BADGE_FMT = new Intl.DateTimeFormat("sk-SK", { weekday: "short", day: "numeric", month: "numeric" });
+
+const formatTime = (value: string) => SK_TIME_FMT.format(new Date(value));
 const formatCompactInterval = (startVal: string, endVal: string) => {
   const s = new Date(startVal);
   const e = new Date(endVal);
-  const sParts = new Intl.DateTimeFormat("sk-SK", { timeZone: "Europe/Bratislava", hour: "numeric", minute: "numeric" }).formatToParts(s);
-  const eParts = new Intl.DateTimeFormat("sk-SK", { timeZone: "Europe/Bratislava", hour: "numeric", minute: "numeric" }).formatToParts(e);
+  const sParts = SK_COMPACT_TIME_FMT.formatToParts(s);
+  const eParts = SK_COMPACT_TIME_FMT.formatToParts(e);
   const sHour = sParts.find(p => p.type === "hour")?.value || "";
   const sMin = sParts.find(p => p.type === "minute")?.value || "00";
   const eHour = eParts.find(p => p.type === "hour")?.value || "";
@@ -83,6 +89,15 @@ function formatHorizonDaysSk(days: number): string {
   if (days === 1) return "1 deň";
   if (days >= 2 && days <= 4) return `${days} dni`;
   return `${days} dní`;
+}
+
+const EMPTY_CALENDAR_ITEMS: CalendarItem[] = [];
+
+// Ak polling vráti rovnaké dáta, vrátime pôvodné pole – React vtedy kalendár vôbec neprekresľuje.
+function keepIfSameItems(prev: CalendarItem[], next: CalendarItem[]): CalendarItem[] {
+  if (prev === next) return prev;
+  if (prev.length !== next.length) return next;
+  return JSON.stringify(prev) === JSON.stringify(next) ? prev : next;
 }
 
 function DatePicker({
@@ -572,23 +587,37 @@ export default function NewBookingsCalendar({
   const userMenuRef = useRef<HTMLDivElement>(null);
   const [adminMenuOpen, setAdminMenuOpen] = useState(false);
   const adminMenuRef = useRef<HTMLDivElement>(null);
+  const [sportMenuOpen, setSportMenuOpen] = useState(false);
+  const sportMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
+    const handleClickOutside = (event: MouseEvent | TouchEvent) => {
       if (userMenuRef.current && !userMenuRef.current.contains(event.target as Node)) {
         setUserMenuOpen(false);
       }
       if (adminMenuRef.current && !adminMenuRef.current.contains(event.target as Node)) {
         setAdminMenuOpen(false);
       }
+      if (sportMenuRef.current && !sportMenuRef.current.contains(event.target as Node)) {
+        setSportMenuOpen(false);
+      }
     };
-    if (userMenuOpen || adminMenuOpen) {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setSportMenuOpen(false);
+      }
+    };
+    if (userMenuOpen || adminMenuOpen || sportMenuOpen) {
       document.addEventListener("mousedown", handleClickOutside);
+      document.addEventListener("touchstart", handleClickOutside, { passive: true });
+      document.addEventListener("keydown", handleKeyDown);
     }
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("touchstart", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [userMenuOpen, adminMenuOpen]);
+  }, [userMenuOpen, adminMenuOpen, sportMenuOpen]);
 
   useEffect(() => {
     if (!notice) return;
@@ -810,7 +839,7 @@ export default function NewBookingsCalendar({
         const result = await fetchPublicAvailabilityAction(start.toISOString(), end.toISOString());
         if (active && result.success && result.slots) {
           const publicItems = result.slots.map(toPublicCalendarItem);
-          setItems(publicItems);
+          setItems((prev) => keepIfSameItems(prev, publicItems));
         }
         if (active) setLoading(false);
         return;
@@ -844,7 +873,8 @@ export default function NewBookingsCalendar({
           setDetail((prev) => (prev && !isAllowedForCaller(prev) ? null : prev));
           setDeleting((prev) => (prev && !isAllowedForCaller(prev) ? null : prev));
           setReschedulingBooking((prev) => (prev && !isAllowedForCaller(prev) ? null : prev));
-          setItems(result.items.filter(isAllowedForCaller));
+          const allowedItems = result.items.filter(isAllowedForCaller);
+          setItems((prev) => keepIfSameItems(prev, allowedItems));
         } else {
           for (const item of result.items) {
             if (item.kind === "staff-booking") {
@@ -863,7 +893,7 @@ export default function NewBookingsCalendar({
                 freshMap.set(item.booking.id, item);
               }
             }
-            return Array.from(freshMap.values());
+            return keepIfSameItems(prev, Array.from(freshMap.values()));
           });
         }
       }
@@ -1050,7 +1080,7 @@ export default function NewBookingsCalendar({
             const overlaps = iEndMs > startMs && iStartMs < endMs;
             return !overlaps;
           });
-          return [...outsideWindow, ...result.items.filter(isAllowedForCaller)];
+          return keepIfSameItems(prevItems, [...outsideWindow, ...result.items.filter(isAllowedForCaller)]);
         });
       } else {
         const freshStaffItems = result.items.filter(
@@ -1114,7 +1144,7 @@ export default function NewBookingsCalendar({
           for (const staffItem of freshStaffItems) {
             freshMap.set(staffItem.booking.id, staffItem);
           }
-          return Array.from(freshMap.values());
+          return keepIfSameItems(prevItems, Array.from(freshMap.values()));
         });
       }
 
@@ -1161,7 +1191,7 @@ export default function NewBookingsCalendar({
         const result = await fetchPublicAvailabilityAction(start.toISOString(), end.toISOString());
         if (active && result.success && result.slots) {
           const publicItems = result.slots.map(toPublicCalendarItem);
-          setItems(publicItems);
+          setItems((prev) => keepIfSameItems(prev, publicItems));
         }
       } catch (err) {
         console.error("Anonymous polling error:", err);
@@ -1191,24 +1221,25 @@ export default function NewBookingsCalendar({
 
   const visibleCourts = useMemo(() => getVisibleCourtsForDay(date), [getVisibleCourtsForDay, date]);
 
+  // Rezervácie roztriedené podľa dňa raz pri zmene dát (namiesto filtrovania celého poľa pre každý deň pri každom renderi)
+  const bookingsByDayKey = useMemo(() => {
+    const sportByCourt = new Map(courts.map((court) => [court.id, court.sport]));
+    const byDay = new Map<string, CalendarItem[]>();
+    for (const item of items) {
+      const courtId = item.kind === "public-occupied" ? item.courtId : item.booking.courtId;
+      if (sportByCourt.get(courtId) !== sport) continue;
+      if (item.kind !== "public-occupied" && item.booking.status === "cancelled") continue;
+      const key = dateKey(new Date(item.kind === "public-occupied" ? item.start : item.booking.start));
+      const bucket = byDay.get(key);
+      if (bucket) bucket.push(item);
+      else byDay.set(key, [item]);
+    }
+    return byDay;
+  }, [items, courts, sport]);
+
   const getBookingsForDay = useCallback(
-    (targetDate: Date) => {
-      const targetKey = dateKey(targetDate);
-      return items.filter((item) => {
-        if (item.kind === "public-occupied") {
-          return (
-            dateKey(new Date(item.start)) === targetKey &&
-            courts.find((court) => court.id === item.courtId)?.sport === sport
-          );
-        }
-        return (
-          item.booking.status !== "cancelled" &&
-          dateKey(new Date(item.booking.start)) === targetKey &&
-          courts.find((court) => court.id === item.booking.courtId)?.sport === sport
-        );
-      });
-    },
-    [items, courts, sport]
+    (targetDate: Date) => bookingsByDayKey.get(dateKey(targetDate)) ?? EMPTY_CALENDAR_ITEMS,
+    [bookingsByDayKey]
   );
 
   const bookings = useMemo(() => getBookingsForDay(date), [getBookingsForDay, date]);
@@ -1235,26 +1266,47 @@ export default function NewBookingsCalendar({
   const currentTimeLabel = new Intl.DateTimeFormat("sk-SK", { hour: "2-digit", minute: "2-digit" }).format(now);
 
   const calendarScrollRef = useRef<HTMLDivElement>(null);
+  const floatingHeaderContainerRef = useRef<HTMLDivElement>(null);
   const floatingHeaderScrollRef = useRef<HTMLDivElement>(null);
   const isSyncingScrollRef = useRef<"calendar" | "floating" | null>(null);
-  const [showFloatingHeader, setShowFloatingHeader] = useState(false);
+  const showFloatingHeaderRef = useRef(false);
   const timeGridRef = useRef<HTMLDivElement>(null);
   const initialScrollDoneRef = useRef(false);
 
   useEffect(() => {
-    const handleScroll = () => {
+    let rafId: number | null = null;
+    const updateFloatingHeader = () => {
+      rafId = null;
       const el = calendarScrollRef.current;
-      if (!el) return;
+      const headerEl = floatingHeaderContainerRef.current;
+      if (!el || !headerEl) return;
       const rect = el.getBoundingClientRect();
       const shouldShow = rect.top < -30 && rect.bottom > 130;
-      setShowFloatingHeader(shouldShow);
+      if (shouldShow !== showFloatingHeaderRef.current) {
+        showFloatingHeaderRef.current = shouldShow;
+        if (shouldShow) {
+          headerEl.style.opacity = "1";
+          headerEl.style.transform = "translate3d(0, 0, 0)";
+          headerEl.style.pointerEvents = "auto";
+        } else {
+          headerEl.style.opacity = "0";
+          headerEl.style.transform = "translate3d(0, -100%, 0)";
+          headerEl.style.pointerEvents = "none";
+        }
+      }
+    };
+
+    const handleScroll = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(updateFloatingHeader);
     };
 
     window.addEventListener("scroll", handleScroll, { passive: true });
     window.addEventListener("resize", handleScroll, { passive: true });
-    handleScroll();
+    updateFloatingHeader();
 
     return () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
       window.removeEventListener("scroll", handleScroll);
       window.removeEventListener("resize", handleScroll);
     };
@@ -1951,12 +2003,7 @@ export default function NewBookingsCalendar({
   };
 
   const getBratislavaMinutes = (dateStr: string) => {
-    const parts = new Intl.DateTimeFormat("en-US", {
-      timeZone: "Europe/Bratislava",
-      hour: "numeric",
-      minute: "numeric",
-      hourCycle: "h23",
-    }).formatToParts(new Date(dateStr));
+    const parts = EN_BRATISLAVA_TIME_FMT.formatToParts(new Date(dateStr));
     const h = Number(parts.find((p) => p.type === "hour")?.value || 0);
     const m = Number(parts.find((p) => p.type === "minute")?.value || 0);
     return h * 60 + m;
@@ -1972,11 +2019,15 @@ export default function NewBookingsCalendar({
   };
 
   const renderDaySection = (dayDate: Date, isFirstDay: boolean, showDayHeader: boolean) => {
-    const dayIsToday = dateKey(dayDate) === dateKey(now);
+    const dayKeyStr = dateKey(dayDate);
+    const nowKeyStr = dateKey(now);
+    const dayIsToday = dayKeyStr === nowKeyStr;
+    const dayIsPastDay = dayKeyStr < nowKeyStr;
+    const dayIsBeyondHorizon = isDateBeyondBookingHorizon(dayDate);
     const dayBookings = getBookingsForDay(dayDate);
     const dayCourts = getVisibleCourtsForDay(dayDate);
     const dayPastPercent = !dayIsToday
-      ? (dateKey(dayDate) < dateKey(now) ? 100 : 0)
+      ? (dayIsPastDay ? 100 : 0)
       : Math.max(
         0,
         Math.min(
@@ -1986,19 +2037,14 @@ export default function NewBookingsCalendar({
       );
 
     return (
-      <div key={dateKey(dayDate)} className="w-full">
+      <div key={dayKeyStr} className="w-full">
         {showDayHeader && (
           <div className="border-y-2 border-slate-300 bg-gradient-to-r from-slate-800 via-slate-850 to-slate-900 shadow-xs">
             <div className="sticky left-0 z-30 flex items-center justify-between px-3 sm:px-4 py-2 text-white w-fit min-w-[280px] max-w-full">
               <div className="flex items-center gap-2 sm:gap-2.5">
                 <CalendarDays className="h-4 w-4 text-emerald-400 shrink-0" />
                 <span className="text-xs sm:text-sm font-bold capitalize tracking-wide whitespace-nowrap">
-                  {new Intl.DateTimeFormat("sk-SK", {
-                    weekday: "long",
-                    day: "numeric",
-                    month: "long",
-                    year: "numeric",
-                  }).format(dayDate)}
+                  {SK_LONG_DAY_FMT.format(dayDate)}
                 </span>
                 {dayIsToday && (
                   <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-extrabold uppercase text-emerald-300 border border-emerald-500/40 whitespace-nowrap">
@@ -2013,14 +2059,14 @@ export default function NewBookingsCalendar({
           </div>
         )}
 
-        <div className="grid border-b border-slate-200 bg-slate-50/80" style={{ gridTemplateColumns: calendarColumns }}>
-          <div className="sticky left-0 z-20 flex flex-col items-center justify-center text-center border-r border-slate-200 bg-slate-50 px-1 py-1.5 shadow-[2px_0_6px_rgba(15,23,42,0.03)] select-none">
+        <div className="grid border-b-[1.5px] border-slate-300/90 bg-[#f1f5f9]" style={{ gridTemplateColumns: calendarColumns }}>
+          <div className="sticky left-0 z-20 flex flex-col items-center justify-center text-center border-r-[1.5px] border-slate-300/90 bg-[#e8eef5] px-1 py-1.5 select-none">
             <b className="text-[10px] sm:text-[11px] font-extrabold tracking-wide text-slate-600 uppercase leading-tight">
               KURT
             </b>
-            <span className="mt-0.5 rounded px-1.5 py-0.5 text-[9px] sm:text-[10px] font-extrabold text-emerald-800 bg-emerald-100/90 border border-emerald-300/70 leading-tight whitespace-nowrap shadow-2xs">
+            <span className="mt-0.5 rounded px-1.5 py-0.5 text-[9px] sm:text-[10px] font-extrabold text-emerald-800 bg-emerald-100/90 border border-emerald-300/70 leading-tight whitespace-nowrap">
               {(() => {
-                const parts = new Intl.DateTimeFormat("sk-SK", { weekday: "short", day: "numeric", month: "numeric" }).formatToParts(dayDate);
+                const parts = SK_SHORT_DAY_BADGE_FMT.formatToParts(dayDate);
                 const wdRaw = parts.find((p) => p.type === "weekday")?.value || "";
                 const wd = wdRaw.charAt(0).toUpperCase() + wdRaw.slice(1);
                 const d = parts.find((p) => p.type === "day")?.value || "";
@@ -2049,7 +2095,7 @@ export default function NewBookingsCalendar({
           });
           return (
             <div key={court.id} className={`grid border-b border-slate-100 py-1 ${courtHasHighlight ? "relative z-30" : ""}`} style={{ gridTemplateColumns: calendarColumns }}>
-              <div className="sticky left-0 z-20 flex min-h-20 flex-col items-center justify-center text-center border-r border-slate-200 bg-white/95 px-1.5 shadow-[3px_0_10px_rgba(15,23,42,0.03)] backdrop-blur-xs">
+              <div className="sticky left-0 z-20 flex min-h-20 flex-col items-center justify-center text-center border-r-[1.5px] border-slate-300/90 bg-[#f8fafc] px-1.5">
                 <b className="w-full text-center text-slate-900 font-bold text-[11px] sm:text-[11.5px] leading-tight tracking-tight whitespace-nowrap">{court.name}</b>
                 <small className="mt-0.5 w-full text-center text-[9.5px] sm:text-[10px] text-slate-500 font-medium leading-tight tracking-tight whitespace-nowrap">{court.surface.replace(" Court", "")}</small>
               </div>
@@ -2058,8 +2104,8 @@ export default function NewBookingsCalendar({
                   const label = blockedLabel(court.id, sport, hour);
                   const isPast = dayIsToday
                     ? hour <= now.getHours()
-                    : dateKey(dayDate) < dateKey(now);
-                  const isBeyondHorizon = isDateBeyondBookingHorizon(dayDate);
+                    : dayIsPastDay;
+                  const isBeyondHorizon = dayIsBeyondHorizon;
                   const isClayPartial16 =
                     sport === "tennis-clay" &&
                     ["tennis-clay-10", "tennis-clay-11"].includes(court.id) &&
@@ -2121,7 +2167,7 @@ export default function NewBookingsCalendar({
                               className="group grid h-full w-1/2 cursor-pointer place-items-center bg-[#F1F5F9] border-r border-slate-200 transition-all duration-150 hover:bg-slate-200/90"
                               title="Rezervácia 16:00 – 16:30"
                             >
-                              <Plus className="h-3.5 w-3.5 text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity" />
+                              <Plus className="hidden md:block h-3.5 w-3.5 text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity" />
                             </button>
                           )}
                           <div
@@ -2142,7 +2188,7 @@ export default function NewBookingsCalendar({
                           onClick={() => openSlot(court.id, hour, dayDate)}
                           className="group grid h-full min-h-[72px] w-full cursor-pointer place-items-center rounded-2xl bg-[#F1F5F9] border border-slate-200/70 transition-all duration-150 hover:scale-[1.02] hover:bg-slate-200/90 hover:border-slate-300 shadow-xs"
                         >
-                          <Plus className="h-4 w-4 text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity" />
+                          <Plus className="hidden md:block h-4 w-4 text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity" />
                         </button>
                       )}
                     </div>
@@ -2538,17 +2584,19 @@ export default function NewBookingsCalendar({
           )}
         </AnimatePresence>
 
-        {/* Plávajúca prichytená hlavička s hodinami pri vertikálnom scrollovaní nadol */}
+        {/* Plávajúca prichytená hlavička s hodinami pri vertikálnom scrollovaní nadol (riadená cez ref bez React re-renderu) */}
         <div
-          className={`fixed top-0 left-0 right-0 z-40 transition-all duration-150 ${showFloatingHeader
-            ? "opacity-100 translate-y-0 pointer-events-auto"
-            : "opacity-0 -translate-y-full pointer-events-none"
-            }`}
+          ref={floatingHeaderContainerRef}
+          className="fixed top-0 left-0 right-0 z-40 transition-[transform,opacity] duration-150"
           style={{
-            boxShadow: "0 4px 16px -2px rgba(15, 23, 42, 0.12)",
+            opacity: 0,
+            transform: "translate3d(0, -100%, 0)",
+            pointerEvents: "none",
+            boxShadow: "0 4px 14px -2px rgba(15, 23, 42, 0.12)",
+            willChange: "transform, opacity",
           }}
         >
-          <div className="border-b border-slate-300 bg-slate-50/98 backdrop-blur-md">
+          <div className="border-b border-slate-200 bg-slate-50 md:bg-slate-50/98 md:backdrop-blur-md">
             <div className="mx-auto max-w-[1500px] px-2 sm:px-6">
               <div
                 ref={floatingHeaderScrollRef}
@@ -2598,181 +2646,271 @@ export default function NewBookingsCalendar({
           </div>
         </div>
 
-        <section className="overflow-hidden rounded-xl sm:rounded-3xl border sm:border-2 border-slate-300 bg-white shadow-sm sm:shadow-[0_20px_55px_rgba(15,23,42,0.10)]">
-          <div className="border-b border-slate-200 p-2 sm:p-6">
-            {reschedulingBooking && (
-              <div className="mb-3 sm:mb-4 rounded-xl sm:rounded-2xl border-2 border-emerald-500 bg-emerald-50/90 p-3 sm:p-4 shadow-sm">
-                <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="flex items-start sm:items-center gap-3">
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-xs">
-                      <CalendarSync className="h-5 w-5" />
-                    </div>
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="rounded-md bg-emerald-600 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white">
-                          Režim presunu rezervácie
-                        </span>
-                        <span className="text-xs font-bold text-emerald-950">
-                          {reschedDurationMin} min.{currentUser?.role !== "admin" && currentUser?.role !== "ntc_team" ? ` | ${reschedOriginalPrice.toFixed(2)} €` : ""}
-                        </span>
-                      </div>
-                      <p className="mt-0.5 text-xs text-slate-700">
-                        {currentUser?.role === "admin" || currentUser?.role === "ntc_team" ? (
-                          <>Vyberte zelené okienko <b>Presunúť sem</b>. Obsadené termíny sú vyblokované.</>
-                        ) : (
-                          <>Vyberte zelené okienko <b>Presunúť sem</b>. Ostatné okienka s inou cenou alebo obsadené termíny sú vyblokované.</>
-                        )}
-                      </p>
-                    </div>
+        {/* Samostatná kontrastná NTC ovládacia karta nad kalendárom */}
+        <div
+          data-ntc-controls-card="true"
+          className="relative z-30 mb-3.5 sm:mb-5 rounded-[22px] sm:rounded-3xl border border-slate-800/90 bg-gradient-to-br from-[#0B1528] via-[#0F1D36] to-[#132342] p-3.5 sm:p-5 text-white shadow-[0_14px_34px_-12px_rgba(7,14,31,0.45)] md:border-slate-200/90 md:bg-none md:bg-white md:text-slate-900 md:shadow-[0_2px_14px_rgba(15,23,42,0.06)]"
+        >
+          {reschedulingBooking && (
+            <div className="mb-3 sm:mb-4 rounded-xl sm:rounded-2xl border-2 border-emerald-500 bg-emerald-50/95 p-3 sm:p-4 text-slate-900 shadow-sm">
+              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-start sm:items-center gap-3">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-xs">
+                    <CalendarSync className="h-5 w-5" />
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setReschedulingBooking(null);
-                      setRescheduleSlot(null);
-                      setRescheduleError("");
-                    }}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 shadow-2xs hover:bg-slate-50 transition shrink-0 cursor-pointer self-start sm:self-auto"
-                  >
-                    <X className="h-4 w-4 text-slate-500" /> Zrušiť presun
-                  </button>
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded-md bg-emerald-600 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white">
+                        Režim presunu rezervácie
+                      </span>
+                      <span className="text-xs font-bold text-emerald-950">
+                        {reschedDurationMin} min.{currentUser?.role !== "admin" && currentUser?.role !== "ntc_team" ? ` | ${reschedOriginalPrice.toFixed(2)} €` : ""}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-xs text-slate-700">
+                      {currentUser?.role === "admin" || currentUser?.role === "ntc_team" ? (
+                        <>Vyberte zelené okienko <b>Presunúť sem</b>. Obsadené termíny sú vyblokované.</>
+                      ) : (
+                        <>Vyberte zelené okienko <b>Presunúť sem</b>. Ostatné okienka s inou cenou alebo obsadené termíny sú vyblokované.</>
+                      )}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReschedulingBooking(null);
+                    setRescheduleSlot(null);
+                    setRescheduleError("");
+                  }}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 shadow-2xs hover:bg-slate-50 transition shrink-0 cursor-pointer self-start sm:self-auto"
+                >
+                  <X className="h-4 w-4 text-slate-500" /> Zrušiť presun
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Mobilný a appkový dropdown "Vyber šport:" v NTC štýle */}
+          <div ref={sportMenuRef} data-ntc-sport-dropdown="true" className="relative md:hidden">
+            <button
+              type="button"
+              data-ntc-sport-trigger="true"
+              data-ntc-sport-menu-open={sportMenuOpen ? "true" : "false"}
+              onClick={() => setSportMenuOpen((prev) => !prev)}
+              aria-haspopup="listbox"
+              aria-expanded={sportMenuOpen}
+              className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-white/12 bg-white/[0.07] px-3.5 py-2.5 text-left transition active:scale-[0.99]"
+            >
+              <div className="min-w-0">
+                <span className="block text-[10px] font-bold uppercase tracking-[0.09em] text-slate-400">
+                  Vyber šport:
+                </span>
+                <span className="mt-0.5 block truncate text-[15px] font-extrabold tracking-tight text-white">
+                  {sports.find((s) => s.id === sport)?.label ?? "Bedminton"}
+                </span>
+              </div>
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#84CC16]/15 text-[#84CC16] ring-1 ring-[#84CC16]/30">
+                <ChevronDown
+                  className={`h-4 w-4 transition-transform duration-200 ${
+                    sportMenuOpen ? "rotate-180" : ""
+                  }`}
+                />
+              </span>
+            </button>
+
+            {sportMenuOpen && (
+              <div
+                role="listbox"
+                aria-label="Vyber šport"
+                className="absolute left-0 right-0 top-full z-50 mt-2 overflow-hidden rounded-2xl border border-slate-700/90 bg-[#0F1B33] p-1.5 shadow-[0_20px_48px_-10px_rgba(4,10,24,0.65)]"
+              >
+                <div className="flex flex-col gap-1">
+                  {sports.map((item) => {
+                    const origCourt = courts.find((c) => c.id === reschedulingBooking?.booking.courtId);
+                    const isSportLocked = Boolean(reschedulingBooking && origCourt && item.id !== origCourt.sport);
+                    const isSelected = sport === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        role="option"
+                        aria-selected={isSelected}
+                        disabled={isSportLocked}
+                        onClick={() => {
+                          setSport(item.id);
+                          setSportMenuOpen(false);
+                        }}
+                        className={`flex w-full items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-left text-sm font-bold transition ${
+                          isSelected
+                            ? "bg-[#84CC16] text-slate-950"
+                            : isSportLocked
+                              ? "cursor-not-allowed text-slate-500 opacity-50"
+                              : "cursor-pointer text-slate-100 hover:bg-white/10 active:bg-white/15"
+                        }`}
+                      >
+                        <span>{item.label}</span>
+                        {isSelected ? (
+                          <Check className="h-4 w-4 shrink-0 text-slate-950" />
+                        ) : isSportLocked ? (
+                          <span className="text-[10px] font-semibold text-slate-400">Uzamknuté</span>
+                        ) : null}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             )}
-            <div className="grid grid-cols-2 gap-1.5 lg:grid-cols-4 sm:gap-2">
-              {sports.map((item) => {
-                const origCourt = courts.find((c) => c.id === reschedulingBooking?.booking.courtId);
-                const isSportLocked = Boolean(reschedulingBooking && origCourt && item.id !== origCourt.sport);
-                return (
-                  <button
-                    key={item.id}
-                    disabled={isSportLocked}
-                    onClick={() => setSport(item.id)}
-                    title={isSportLocked ? "Počas presunu rezervácie je možné vybrať iba rovnaký šport" : undefined}
-                    className={`cursor-pointer rounded-lg sm:rounded-xl border py-1.5 px-2 sm:p-3 text-xs sm:text-sm font-semibold sm:font-bold transition duration-200 ${sport === item.id
-                      ? "border-slate-950 bg-slate-950 text-white shadow-xs sm:shadow-sm"
-                      : isSportLocked
-                        ? "border-slate-200 bg-slate-100 text-slate-400 opacity-40 cursor-not-allowed"
-                        : "border-slate-200 bg-white text-slate-600 shadow-2xs hover:border-slate-400 hover:bg-slate-50 hover:text-slate-900 hover:shadow-xs"
-                      }`}
-                  >
-                    {item.label}
-                  </button>
-                );
-              })}
-            </div>
-            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2 sm:mt-5 sm:gap-4 sm:pt-5">
-              <div className="flex items-center gap-1.5 sm:gap-2">
+          </div>
+
+          {/* Desktopové prepínače športov */}
+          <div className="hidden md:grid md:grid-cols-4 md:gap-2.5">
+            {sports.map((item) => {
+              const origCourt = courts.find((c) => c.id === reschedulingBooking?.booking.courtId);
+              const isSportLocked = Boolean(reschedulingBooking && origCourt && item.id !== origCourt.sport);
+              return (
                 <button
-                  onClick={() => {
-                    setDate(new Date());
-                    setTimeout(() => scrollToCurrentTime(true), 60);
-                  }}
-                  className="shrink-0 cursor-pointer rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-700 shadow-2xs hover:border-slate-400 hover:bg-slate-50 transition sm:rounded-xl sm:px-4 sm:py-2.5 sm:text-sm sm:font-bold sm:shadow-xs"
+                  key={item.id}
+                  disabled={isSportLocked}
+                  onClick={() => setSport(item.id)}
+                  title={isSportLocked ? "Počas presunu rezervácie je možné vybrať iba rovnaký šport" : undefined}
+                  className={`cursor-pointer rounded-xl border p-3 text-sm font-bold transition duration-200 ${sport === item.id
+                    ? "border-slate-950 bg-slate-950 text-white shadow-sm"
+                    : isSportLocked
+                      ? "border-slate-200 bg-slate-100 text-slate-400 opacity-40 cursor-not-allowed"
+                      : "border-slate-200 bg-white text-slate-600 shadow-2xs hover:border-slate-400 hover:bg-slate-50 hover:text-slate-900 hover:shadow-xs"
+                    }`}
                 >
-                  Dnes
+                  {item.label}
                 </button>
-                <div className="inline-flex p-0.5 rounded-lg sm:rounded-xl bg-slate-100 border border-slate-200 shadow-2xs">
-                  <button
-                    type="button"
-                    onClick={() => setViewMode("day")}
-                    className={`cursor-pointer px-2.5 py-1 sm:px-3 sm:py-1.5 text-xs font-bold rounded-md sm:rounded-lg transition ${viewMode === "day"
-                      ? "bg-white text-slate-900 shadow-2xs"
-                      : "text-slate-500 hover:text-slate-900"
-                      }`}
-                  >
-                    1 deň
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
+              );
+            })}
+          </div>
+
+          {/* Navigácia dátumu a režimu zobrazenia */}
+          <div className="mt-2.5 flex flex-col gap-2.5 md:mt-4 md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-3 md:border-t md:border-slate-100 md:pt-4">
+            {/* Hero date navigator */}
+            <div className="flex w-full items-center justify-between gap-1 rounded-2xl border border-white/10 bg-[#070E1F]/70 p-1.5 md:order-2 md:w-auto md:flex-initial md:gap-1.5 md:rounded-full md:border-0 md:bg-slate-100/90 md:p-1">
+              <button
+                type="button"
+                onClick={() => moveDate(-7)}
+                className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl text-slate-400 transition hover:bg-white/10 hover:text-white active:scale-95 md:rounded-full md:hover:bg-white md:hover:text-slate-700"
+                aria-label="Predchádzajúci týždeň (-7 dní)"
+                title="Predchádzajúci týždeň (-7 dní)"
+              >
+                <ChevronsLeft className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => moveDate(-1)}
+                className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-white/12 text-white transition active:scale-95 md:rounded-full md:bg-white md:text-slate-700 md:shadow-2xs md:ring-1 md:ring-slate-200/80 md:hover:bg-slate-50"
+                aria-label="Predchádzajúci deň"
+                title="Predchádzajúci deň"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setDatePickerOpen(true)}
+                className="flex h-8 min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl px-2 text-center text-[13px] font-extrabold tracking-tight text-white transition hover:bg-white/10 md:min-w-[230px] md:flex-initial md:rounded-full md:text-sm md:text-slate-900 md:hover:bg-white/80"
+                aria-haspopup="dialog"
+              >
+                <CalendarDays className="h-4 w-4 shrink-0 text-[#84CC16] md:text-slate-500" />
+                <span className="truncate">
+                  {viewMode === "week" ? (
+                    `${new Intl.DateTimeFormat("sk-SK", { day: "numeric", month: "numeric" }).format(date)} – ${new Intl.DateTimeFormat("sk-SK", { day: "numeric", month: "numeric", year: "numeric" }).format(weekEndDate)}`
+                  ) : (
+                    new Intl.DateTimeFormat("sk-SK", {
+                      weekday: "short",
+                      day: "numeric",
+                      month: "short",
+                      year: "numeric",
+                    }).format(date)
+                  )}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => moveDate(1)}
+                className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-white/12 text-white transition active:scale-95 md:rounded-full md:bg-white md:text-slate-700 md:shadow-2xs md:ring-1 md:ring-slate-200/80 md:hover:bg-slate-50"
+                aria-label="Nasledujúci deň"
+                title="Nasledujúci deň"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => moveDate(7)}
+                className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl text-slate-400 transition hover:bg-white/10 hover:text-white active:scale-95 md:rounded-full md:hover:bg-white md:hover:text-slate-700"
+                aria-label="Nasledujúci týždeň (+7 dní)"
+                title="Nasledujúci týždeň (+7 dní)"
+              >
+                <ChevronsRight className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 md:order-1 md:justify-start">
+              <button
+                onClick={() => {
+                  setDate(new Date());
+                  setTimeout(() => scrollToCurrentTime(true), 60);
+                }}
+                className="shrink-0 cursor-pointer rounded-xl border border-[#84CC16]/40 bg-[#84CC16]/12 px-4 py-1.5 text-xs font-extrabold text-[#A3E635] transition active:scale-95 md:rounded-full md:border-slate-200 md:bg-white md:py-2 md:text-sm md:font-bold md:text-slate-700 md:shadow-2xs md:hover:border-slate-300 md:hover:bg-slate-50"
+              >
+                Dnes
+              </button>
+              <div className="inline-flex rounded-xl border border-white/10 bg-[#070E1F]/70 p-1 md:rounded-full md:border-0 md:bg-slate-100/90">
+                <button
+                  type="button"
+                  onClick={() => startTransition(() => setViewMode("day"))}
+                  className={`cursor-pointer rounded-lg px-3.5 py-1 text-xs font-extrabold transition md:rounded-full md:py-1.5 ${viewMode === "day"
+                    ? "bg-[#84CC16] text-slate-950 shadow-xs md:bg-slate-900 md:text-white"
+                    : "text-slate-300 hover:text-white md:text-slate-500 md:hover:text-slate-900"
+                    }`}
+                >
+                  1 deň
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    startTransition(() => {
                       setViewMode("week");
                       if (dateKey(date) < dateKey(today)) {
                         setDate(new Date());
                       }
-                    }}
-                    className={`cursor-pointer px-2.5 py-1 sm:px-3 sm:py-1.5 text-xs font-bold rounded-md sm:rounded-lg transition ${viewMode === "week"
-                      ? "bg-white text-slate-900 shadow-2xs"
-                      : "text-slate-500 hover:text-slate-900"
-                      }`}
-                  >
-                    Dnes + 7 dní
-                  </button>
-                </div>
-              </div>
-              <div className="flex flex-1 items-center justify-center gap-1 sm:flex-initial sm:gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => moveDate(-7)}
-                  className="shrink-0 cursor-pointer rounded-lg border border-slate-200 p-1 shadow-2xs hover:border-slate-400 hover:bg-slate-50 transition sm:rounded-xl sm:p-2.5 sm:shadow-xs text-slate-700"
-                  aria-label="Predchádzajúci týždeň (-7 dní)"
-                  title="Predchádzajúci týždeň (-7 dní)"
+                    });
+                  }}
+                  className={`cursor-pointer rounded-lg px-3.5 py-1 text-xs font-extrabold transition md:rounded-full md:py-1.5 ${viewMode === "week"
+                    ? "bg-[#84CC16] text-slate-950 shadow-xs md:bg-slate-900 md:text-white"
+                    : "text-slate-300 hover:text-white md:text-slate-500 md:hover:text-slate-900"
+                    }`}
                 >
-                  <ChevronsLeft className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => moveDate(-1)}
-                  className="shrink-0 cursor-pointer rounded-lg border border-slate-200 p-1 shadow-2xs hover:border-slate-400 hover:bg-slate-50 transition sm:rounded-xl sm:p-2.5 sm:shadow-xs text-slate-700"
-                  aria-label="Predchádzajúci deň"
-                  title="Predchádzajúci deň"
-                >
-                  <ChevronLeft className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDatePickerOpen(true)}
-                  className="flex flex-1 sm:flex-initial min-w-0 sm:min-w-[280px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-center text-xs font-semibold text-slate-800 shadow-2xs transition hover:border-emerald-300 hover:bg-emerald-50/50 hover:text-emerald-700 sm:rounded-xl sm:px-4 sm:py-2.5 sm:text-sm sm:font-bold sm:shadow-xs"
-                  aria-haspopup="dialog"
-                >
-                  <CalendarDays className="h-3.5 w-3.5 shrink-0 text-emerald-600 sm:h-4.5 sm:w-4.5" />
-                  <span className="truncate">
-                    {viewMode === "week" ? (
-                      `${new Intl.DateTimeFormat("sk-SK", { day: "numeric", month: "numeric" }).format(date)} – ${new Intl.DateTimeFormat("sk-SK", { day: "numeric", month: "numeric", year: "numeric" }).format(weekEndDate)}`
-                    ) : (
-                      new Intl.DateTimeFormat("sk-SK", {
-                        weekday: "short",
-                        day: "numeric",
-                        month: "short",
-                        year: "numeric",
-                      }).format(date)
-                    )}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => moveDate(1)}
-                  className="shrink-0 cursor-pointer rounded-lg border border-slate-200 p-1 shadow-2xs hover:border-slate-400 hover:bg-slate-50 transition sm:rounded-xl sm:p-2.5 sm:shadow-xs text-slate-700"
-                  aria-label="Nasledujúci deň"
-                  title="Nasledujúci deň"
-                >
-                  <ChevronRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => moveDate(7)}
-                  className="shrink-0 cursor-pointer rounded-lg border border-slate-200 p-1 shadow-2xs hover:border-slate-400 hover:bg-slate-50 transition sm:rounded-xl sm:p-2.5 sm:shadow-xs text-slate-700"
-                  aria-label="Nasledujúci týždeň (+7 dní)"
-                  title="Nasledujúci týždeň (+7 dní)"
-                >
-                  <ChevronsRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                  Dnes + 7 dní
                 </button>
               </div>
-              <span className="hidden md:flex items-center gap-1.5 text-xs font-medium text-slate-500 shrink-0">
-                <Clock className={`h-4 w-4 ${isDateBeyondBookingHorizon(date) ? "text-amber-500" : "text-slate-400"}`} />
-                {!currentUser
-                  ? "Prehľad obsadenosti"
-                  : currentUser.role === "admin"
-                    ? "Bez limitu"
-                    : isDateBeyondBookingHorizon(date)
-                      ? `Náhľad obsadenosti (rez. max. ${formatHorizonDaysSk(bookingHorizonDays)})`
-                      : `Rezervácia max. ${formatHorizonDaysSk(bookingHorizonDays)}`}
-              </span>
             </div>
+
+            <span className="hidden md:flex md:order-3 items-center gap-1.5 text-xs font-medium text-slate-500 shrink-0">
+              <Clock className={`h-4 w-4 ${isDateBeyondBookingHorizon(date) ? "text-amber-500" : "text-slate-400"}`} />
+              {!currentUser
+                ? "Prehľad obsadenosti"
+                : currentUser.role === "admin"
+                  ? "Bez limitu"
+                  : isDateBeyondBookingHorizon(date)
+                    ? `Náhľad obsadenosti (rez. max. ${formatHorizonDaysSk(bookingHorizonDays)})`
+                    : `Rezervácia max. ${formatHorizonDaysSk(bookingHorizonDays)}`}
+            </span>
           </div>
+        </div>
+
+        {/* Samostatne orámovaná biela sekcia mriežky kalendára */}
+        <section
+          data-ntc-calendar-card="true"
+          className="overflow-hidden rounded-[22px] sm:rounded-3xl border border-slate-300/85 bg-white shadow-[0_10px_28px_-10px_rgba(15,23,42,0.12)]"
+        >
           <div
             ref={calendarScrollRef}
-            className="overflow-x-auto border-t-2 border-slate-200 bg-white"
+            className="overflow-x-auto overflow-y-hidden bg-white"
             onScroll={(e) => {
               if (floatingHeaderScrollRef.current && isSyncingScrollRef.current !== "floating") {
                 isSyncingScrollRef.current = "calendar";

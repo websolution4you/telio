@@ -62,7 +62,17 @@ export default function NewBookingsHeader({
   topUpLoading = null,
 }: NewBookingsHeaderProps) {
   const router = useRouter();
+  const [isEmbeddedMobileApp, setIsEmbeddedMobileApp] = useState(false);
   const [headerUser, setHeaderUser] = useState<HeaderUser | null | undefined>(currentUser);
+
+  useEffect(() => {
+    if (
+      Boolean((window as unknown as Record<string, unknown>).__NTC_MOBILE_APP) ||
+      /NtcRezervacieMobileApp/i.test(window.navigator?.userAgent || "")
+    ) {
+      setIsEmbeddedMobileApp(true);
+    }
+  }, []);
 
   useEffect(() => {
     setHeaderUser(currentUser);
@@ -305,8 +315,13 @@ export default function NewBookingsHeader({
     window.location.href = "/api/auth/logout";
   };
 
+  if (isEmbeddedMobileApp) {
+    return null;
+  }
+
   return (
     <header
+      data-ntc-web-header="true"
       className="relative isolate z-40 border-b border-slate-700/80 shadow-[0_4px_24px_rgba(0,0,0,0.22)] text-white"
       style={{
         background: "linear-gradient(180deg, #1C1F24 0%, #333842 35%, #505764 70%, #6E7786 100%)",

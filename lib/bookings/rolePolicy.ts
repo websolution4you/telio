@@ -23,16 +23,30 @@ export function isAllowedBookingDuration(durationMinutes: number, maxMinutes: nu
   return getDurationOptions(maxMinutes).includes(durationMinutes);
 }
 
+// Formattery s časovou zónou sú drahé na vytvorenie (hlavne na mobile) – vytvárame ich iba raz.
+const BRATISLAVA_PARTS_FMT = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Europe/Bratislava",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+const BRATISLAVA_DAY_FMT = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Europe/Bratislava",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+const BRATISLAVA_OFFSET_FMT = new Intl.DateTimeFormat("en-US", {
+  timeZone: "Europe/Bratislava",
+  timeZoneName: "longOffset",
+});
+const dateKeyCache = new Map<number, string>();
+
 export function getBratislavaDateParts(date: Date) {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Europe/Bratislava",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(date);
+  const parts = BRATISLAVA_PARTS_FMT.formatToParts(date);
   const value = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((part) => part.type === type)?.value || 0);
   const year = value("year");
   const month = value("month");
@@ -46,30 +60,28 @@ export function getBratislavaDateParts(date: Date) {
 }
 
 export function getBratislavaDateKey(date: Date): string {
+  const time = date.getTime();
+  const cached = dateKeyCache.get(time);
+  if (cached !== undefined) return cached;
   const { year, month, day } = getBratislavaDateParts(date);
-  return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  const key = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  if (dateKeyCache.size > 5000) dateKeyCache.clear();
+  dateKeyCache.set(time, key);
+  return key;
 }
 
 export function createBratislavaIso(dateInput: Date | string, hour: number, minute = 0): string {
   const d = typeof dateInput === "string"
     ? new Date(dateInput.includes("T") ? dateInput : `${dateInput}T12:00:00Z`)
     : new Date(dateInput);
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Europe/Bratislava",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(d);
+  const parts = BRATISLAVA_DAY_FMT.formatToParts(d);
   const year = parts.find((p) => p.type === "year")?.value || "2026";
   const month = parts.find((p) => p.type === "month")?.value || "01";
   const day = parts.find((p) => p.type === "day")?.value || "01";
   const dateStr = `${year}-${month}-${day}`;
 
   const noonUtc = new Date(`${dateStr}T12:00:00Z`);
-  const offParts = new Intl.DateTimeFormat("en-US", {
-    timeZone: "Europe/Bratislava",
-    timeZoneName: "longOffset",
-  }).formatToParts(noonUtc);
+  const offParts = BRATISLAVA_OFFSET_FMT.formatToParts(noonUtc);
   const offStr = offParts.find((p) => p.type === "timeZoneName")?.value || "GMT+1";
   const m = offStr.match(/GMT([+-]\d+)(?::(\d+))?/);
   const offHours = m ? parseInt(m[1], 10) : 1;
