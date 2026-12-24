@@ -9,6 +9,7 @@ import {
   ArrowLeft,
   ArrowUpRight,
   CalendarDays,
+  Check,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -54,8 +55,19 @@ import {
   type CreateAdminUserInput,
 } from "@/app/actions/adminUsers";
 import { fetchPricelistsAction } from "@/app/actions/pricelists";
+import {
+  formatDiscountTierLabel,
+  getEffectiveDiscountPercent,
+  parseDiscountPercentInput,
+  resolveEffectiveDiscountTier,
+} from "@/lib/bookings/pricing";
 import { DEFAULT_DISCOUNT_TIERS, DiscountTier } from "@/lib/bookings/pricingTypes";
 import type { BookingRole } from "@/lib/auth/bookingAuth";
+
+const sanitizePercentDraft = (raw: string): string => {
+  const cleaned = raw.replace(/[^0-9.,]/g, "");
+  return cleaned.replace(/^0+(\d)/, "$1");
+};
 
 const formatEur = (value: number) =>
   new Intl.NumberFormat("sk-SK", { style: "currency", currency: "EUR" }).format(value);
@@ -122,7 +134,8 @@ const txLabels: Record<string, string> = {
 export default function AdminUsersDirectory() {
   const [users, setUsers] = useState<AdminUserDirectoryItem[]>([]);
   const [discountTiers, setDiscountTiers] = useState<DiscountTier[]>(DEFAULT_DISCOUNT_TIERS);
-  const [pendingTiers, setPendingTiers] = useState<Record<string, string>>({});
+  const [pendingDiscounts, setPendingDiscounts] = useState<Record<string, string>>({});
+  const [savedDiscountUserId, setSavedDiscountUserId] = useState<string>("");
   const [savingTierUserId, setSavingTierUserId] = useState<string>("");
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -144,38 +157,69 @@ export default function AdminUsersDirectory() {
     });
   }, []);
 
-  const getTierLabel = (tierId?: string) => {
-    const t = discountTiers.find((item) => item.id === tierId) || DEFAULT_DISCOUNT_TIERS.find((item) => item.id === tierId);
-    if (!t) return "Základná cena";
-    if (t.isPercentual && t.discountPercent > 0) {
-      return `${t.name} (-${t.discountPercent} %)`;
-    }
-    return t.name;
-  };
+  const getTierLabel = (tierId?: string) => formatDiscountTierLabel(tierId, discountTiers);
 
-  const selectTier = (userId: string, tierId: string) => {
-    const currentTier = users.find((user) => user.id === userId)?.discountTierId || "tier-base";
-    setPendingTiers((current) => {
+  const getUserSavedPercent = useCallback(
+    (tierId?: string) => getEffectiveDiscountPercent(tierId, discountTiers),
+    [discountTiers]
+  );
+
+  const changeDiscountInput = (user: AdminUserDirectoryItem, rawValue: string) => {
+    const cleaned = sanitizePercentDraft(rawValue);
+    const savedPercent = getUserSavedPercent(user.discountTierId);
+    const savedTier = resolveEffectiveDiscountTier(user.discountTierId, discountTiers);
+
+    setPendingDiscounts((current) => {
       const next = { ...current };
-      if (currentTier === tierId) delete next[userId];
-      else next[userId] = tierId;
+      const parsed = parseDiscountPercentInput(cleaned);
+      if (cleaned !== "" && parsed.valid && savedTier.isPercentual && parsed.percent === savedPercent) {
+        delete next[user.id];
+      } else {
+        next[user.id] = cleaned;
+      }
       return next;
     });
   };
 
-  const saveUserTier = async (user: AdminUserDirectoryItem) => {
-    const newTier = pendingTiers[user.id];
-    if (!newTier || newTier === user.discountTierId) return;
+  const hasPendingDiscountChange = (user: AdminUserDirectoryItem): boolean => {
+    if (!(user.id in pendingDiscounts)) return false;
+    const parsed = parseDiscountPercentInput(pendingDiscounts[user.id]);
+    if (!parsed.valid) return true;
+    const savedTier = resolveEffectiveDiscountTier(user.discountTierId, discountTiers);
+    const savedPercent = getUserSavedPercent(user.discountTierId);
+    return !savedTier.isPercentual || parsed.percent !== savedPercent;
+  };
 
+  const saveUserTier = async (user: AdminUserDirectoryItem) => {
+    const draft = user.id in pendingDiscounts ? pendingDiscounts[user.id] : String(getUserSavedPercent(user.discountTierId));
+    const parsed = parseDiscountPercentInput(draft);
+    if (!parsed.valid) {
+      alert(parsed.error);
+      return;
+    }
+
+    const savedTier = resolveEffectiveDiscountTier(user.discountTierId, discountTiers);
+    const savedPercent = getUserSavedPercent(user.discountTierId);
+    if (savedTier.isPercentual && parsed.percent === savedPercent) {
+      setPendingDiscounts((current) => {
+        const next = { ...current };
+        delete next[user.id];
+        return next;
+      });
+      return;
+    }
+
+    const newTier = parsed.tierId;
     setSavingTierUserId(user.id);
     const result = await updateBookingUserDiscountTierAction(user.id, newTier);
     if (!result.success) {
       alert(result.error || "Nepodarilo sa uložiť zľavu.");
     } else {
+      const storedTier = result.discountTierId || newTier;
       setUsers((current) =>
-        current.map((item) => (item.id === user.id ? { ...item, discountTierId: newTier } : item))
+        current.map((item) => (item.id === user.id ? { ...item, discountTierId: storedTier } : item))
       );
-      setPendingTiers((current) => {
+      setPendingDiscounts((current) => {
         const next = { ...current };
         delete next[user.id];
         return next;
@@ -185,10 +229,14 @@ export default function AdminUsersDirectory() {
           ...detailData,
           user: {
             ...detailData.user,
-            discountTierId: newTier,
+            discountTierId: storedTier,
           },
         });
       }
+      setSavedDiscountUserId(user.id);
+      window.setTimeout(() => {
+        setSavedDiscountUserId((curr) => (curr === user.id ? "" : curr));
+      }, 2000);
     }
     setSavingTierUserId("");
   };
@@ -215,7 +263,7 @@ export default function AdminUsersDirectory() {
     role: "user" as BookingRole,
     cardNumber: "",
     hasMultisport: false,
-    discountTierId: "tier-base",
+    discountPercent: "0",
     initialCreditEur: 0,
     password: "0000",
   });
@@ -236,7 +284,7 @@ export default function AdminUsersDirectory() {
     phone: "",
     role: "user" as BookingRole,
     hasMultisport: false,
-    discountTierId: "tier-base",
+    discountPercent: "0",
   });
 
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
@@ -390,7 +438,7 @@ export default function AdminUsersDirectory() {
         phone: res.detail.user.phone || "",
         role: res.detail.user.role,
         hasMultisport: res.detail.user.hasMultisport,
-        discountTierId: res.detail.user.discountTierId || "tier-base",
+        discountPercent: String(getEffectiveDiscountPercent(res.detail.user.discountTierId, discountTiers)),
       });
     } else {
       setDetailError(res.error || "Nepodarilo sa načítať detail.");
@@ -419,6 +467,13 @@ export default function AdminUsersDirectory() {
       return;
     }
 
+    const discountParsed = parseDiscountPercentInput(createForm.discountPercent);
+    if (!discountParsed.valid) {
+      setCreateUserError(discountParsed.error);
+      setCreateUserLoading(false);
+      return;
+    }
+
     const fullName = `${firstName} ${lastName}`.trim();
 
     const res = await createBookingUserByAdminAction({
@@ -428,7 +483,7 @@ export default function AdminUsersDirectory() {
       role: createForm.role,
       cardNumber: createForm.cardNumber || undefined,
       hasMultisport: Boolean(createForm.hasMultisport),
-      discountTierId: createForm.discountTierId || "tier-base",
+      discountTierId: discountParsed.tierId,
       initialCreditEur: Number(createForm.initialCreditEur || 0),
       password: createForm.password || undefined,
     });
@@ -443,7 +498,7 @@ export default function AdminUsersDirectory() {
         role: "user",
         cardNumber: "",
         hasMultisport: false,
-        discountTierId: "tier-base",
+        discountPercent: "0",
         initialCreditEur: 0,
         password: "0000",
       });
@@ -541,6 +596,13 @@ export default function AdminUsersDirectory() {
     e.preventDefault();
     if (!detailData) return;
 
+    const discountParsed = parseDiscountPercentInput(editProfileForm.discountPercent);
+    if (!discountParsed.valid) {
+      setEditProfileError(discountParsed.error);
+      setEditProfileLoading(false);
+      return;
+    }
+
     setEditProfileLoading(true);
     setEditProfileError(null);
 
@@ -551,7 +613,7 @@ export default function AdminUsersDirectory() {
       role: editProfileForm.role,
       cardNumber: detailData.user.cardNumber,
       hasMultisport: editProfileForm.hasMultisport,
-      discountTierId: editProfileForm.discountTierId,
+      discountTierId: discountParsed.tierId,
     });
 
     if (res.success) {
@@ -564,7 +626,7 @@ export default function AdminUsersDirectory() {
           phone: editProfileForm.phone || null,
           role: editProfileForm.role,
           hasMultisport: editProfileForm.hasMultisport,
-          discountTierId: editProfileForm.discountTierId,
+          discountTierId: discountParsed.tierId,
         },
       });
       setUsers((prev) =>
@@ -577,7 +639,7 @@ export default function AdminUsersDirectory() {
               phone: editProfileForm.phone || null,
               role: editProfileForm.role,
               hasMultisport: editProfileForm.hasMultisport,
-              discountTierId: editProfileForm.discountTierId,
+              discountTierId: discountParsed.tierId,
             }
             : u
         )
@@ -808,31 +870,68 @@ export default function AdminUsersDirectory() {
                   {user.role === "admin" || user.role === "ntc_team" ? (
                     <span className="font-mono text-slate-400 font-bold">—</span>
                   ) : (
-                    <div className="flex items-center gap-2">
-                      <select
-                        value={pendingTiers[user.id] || user.discountTierId || "tier-base"}
-                        disabled={savingTierUserId === user.id}
-                        onChange={(event) => selectTier(user.id, event.target.value)}
-                        className="min-w-44 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 shadow-2xs transition hover:border-slate-300 focus:border-emerald-500 focus:outline-hidden disabled:cursor-not-allowed disabled:bg-slate-100 cursor-pointer"
-                      >
-                        {discountTiers.map((tier) => (
-                          <option key={tier.id} value={tier.id}>
-                            {tier.name} {tier.isPercentual ? (tier.discountPercent > 0 ? `(-${tier.discountPercent} %)` : "(0 %)") : (tier.price60 ? `(${tier.price60} €/h)` : "")}
-                          </option>
-                        ))}
-                      </select>
-                      {pendingTiers[user.id] && (
-                        <button
-                          type="button"
-                          disabled={savingTierUserId === user.id}
-                          onClick={() => void saveUserTier(user)}
-                          className="flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-700 disabled:opacity-50 cursor-pointer active:scale-[0.98] shrink-0"
-                        >
-                          {savingTierUserId === user.id && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                          Uložiť
-                        </button>
-                      )}
-                    </div>
+                    (() => {
+                      const draftValue =
+                        user.id in pendingDiscounts
+                          ? pendingDiscounts[user.id]
+                          : String(getUserSavedPercent(user.discountTierId));
+                      const parsedDraft = parseDiscountPercentInput(draftValue);
+                      const isDirty = hasPendingDiscountChange(user);
+                      const isSaving = savingTierUserId === user.id;
+                      const isJustSaved = savedDiscountUserId === user.id && !isDirty;
+
+                      return (
+                        <div className="flex items-center gap-2">
+                          <div className="relative w-24 shrink-0">
+                            <input
+                              type="text"
+                              inputMode="decimal"
+                              value={draftValue}
+                              disabled={isSaving}
+                              onFocus={(event) => event.currentTarget.select()}
+                              onChange={(event) => changeDiscountInput(user, event.target.value)}
+                              onKeyDown={(event) => {
+                                if (event.key === "Enter") {
+                                  event.preventDefault();
+                                  if (isDirty) void saveUserTier(user);
+                                }
+                              }}
+                              placeholder="0"
+                              aria-label={`Zľava v percentách pre ${user.name}`}
+                              className={`w-full rounded-xl border bg-white py-2 pl-3 pr-7 text-xs font-bold text-slate-800 shadow-2xs transition focus:outline-hidden disabled:cursor-not-allowed disabled:bg-slate-100 ${
+                                !parsedDraft.valid
+                                  ? "border-rose-400 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/15"
+                                  : isDirty
+                                    ? "border-emerald-500 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/15"
+                                    : "border-slate-200 hover:border-slate-300 focus:border-slate-400"
+                              }`}
+                            />
+                            <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
+                              %
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={isSaving || !isDirty || !parsedDraft.valid}
+                            onClick={() => void saveUserTier(user)}
+                            className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition shrink-0 ${
+                              isDirty && parsedDraft.valid
+                                ? "bg-emerald-600 text-white shadow-xs hover:bg-emerald-700 cursor-pointer active:scale-[0.98]"
+                                : isJustSaved
+                                  ? "border border-emerald-200 bg-emerald-50 text-emerald-700 cursor-default"
+                                  : "border border-slate-200 bg-slate-100 text-slate-400 cursor-default"
+                            }`}
+                          >
+                            {isSaving ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : isJustSaved ? (
+                              <Check className="h-3.5 w-3.5" />
+                            ) : null}
+                            <span>{isJustSaved ? "Uložené" : "Uložiť"}</span>
+                          </button>
+                        </div>
+                      );
+                    })()
                   )}
                 </td>
                 <td className="px-6 py-4">
@@ -952,35 +1051,73 @@ export default function AdminUsersDirectory() {
                   {user.cardNumber || "—"}
                 </span>
               </div>
-              <div onClick={(e) => e.stopPropagation()}>
+              <div onClick={(e) => e.stopPropagation()} className="col-span-2 sm:col-span-1">
                 <span className="block text-[10px] text-slate-400 mb-1">Zľava (cenník)</span>
                 {user.role === "admin" || user.role === "ntc_team" ? (
                   <span className="font-mono text-slate-400 font-bold text-xs">—</span>
                 ) : (
-                  <div className="flex items-center gap-1.5">
-                    <select
-                      value={pendingTiers[user.id] || user.discountTierId || "tier-base"}
-                      disabled={savingTierUserId === user.id}
-                      onChange={(event) => selectTier(user.id, event.target.value)}
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50/80 px-2 py-1.5 text-xs font-bold text-slate-700 shadow-2xs focus:border-emerald-500 focus:bg-white focus:outline-hidden disabled:cursor-not-allowed disabled:bg-slate-100 cursor-pointer"
-                    >
-                      {discountTiers.map((tier) => (
-                        <option key={tier.id} value={tier.id}>
-                          {tier.name} {tier.isPercentual ? (tier.discountPercent > 0 ? `(-${tier.discountPercent} %)` : "(0 %)") : (tier.price60 ? `(${tier.price60} €/h)` : "")}
-                        </option>
-                      ))}
-                    </select>
-                    {pendingTiers[user.id] && (
-                      <button
-                        type="button"
-                        disabled={savingTierUserId === user.id}
-                        onClick={() => void saveUserTier(user)}
-                        className="rounded-xl bg-emerald-600 px-2.5 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-emerald-700 shrink-0 cursor-pointer"
-                      >
-                        {savingTierUserId === user.id ? <Loader2 className="h-3 w-3 animate-spin" /> : "Uložiť"}
-                      </button>
-                    )}
-                  </div>
+                  (() => {
+                    const draftValue =
+                      user.id in pendingDiscounts
+                        ? pendingDiscounts[user.id]
+                        : String(getUserSavedPercent(user.discountTierId));
+                    const parsedDraft = parseDiscountPercentInput(draftValue);
+                    const isDirty = hasPendingDiscountChange(user);
+                    const isSaving = savingTierUserId === user.id;
+                    const isJustSaved = savedDiscountUserId === user.id && !isDirty;
+
+                    return (
+                      <div className="flex items-center gap-1.5">
+                        <div className="relative w-20 shrink-0">
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            value={draftValue}
+                            disabled={isSaving}
+                            onFocus={(event) => event.currentTarget.select()}
+                            onChange={(event) => changeDiscountInput(user, event.target.value)}
+                            onKeyDown={(event) => {
+                              if (event.key === "Enter") {
+                                event.preventDefault();
+                                if (isDirty) void saveUserTier(user);
+                              }
+                            }}
+                            placeholder="0"
+                            aria-label={`Zľava v percentách pre ${user.name}`}
+                            className={`w-full rounded-xl border bg-slate-50/80 py-1.5 pl-2.5 pr-6 text-xs font-bold text-slate-800 shadow-2xs focus:bg-white focus:outline-hidden disabled:cursor-not-allowed disabled:bg-slate-100 ${
+                              !parsedDraft.valid
+                                ? "border-rose-400 focus:border-rose-500"
+                                : isDirty
+                                  ? "border-emerald-500 focus:border-emerald-600"
+                                  : "border-slate-200"
+                            }`}
+                          />
+                          <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
+                            %
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          disabled={isSaving || !isDirty || !parsedDraft.valid}
+                          onClick={() => void saveUserTier(user)}
+                          className={`flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-bold shrink-0 transition ${
+                            isDirty && parsedDraft.valid
+                              ? "bg-emerald-600 text-white shadow-xs hover:bg-emerald-700 cursor-pointer"
+                              : isJustSaved
+                                ? "border border-emerald-200 bg-emerald-50 text-emerald-700 cursor-default"
+                                : "border border-slate-200 bg-slate-100 text-slate-400 cursor-default"
+                          }`}
+                        >
+                          {isSaving ? (
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                          ) : isJustSaved ? (
+                            <Check className="h-3 w-3" />
+                          ) : null}
+                          <span>{isJustSaved ? "Uložené" : "Uložiť"}</span>
+                        </button>
+                      </div>
+                    );
+                  })()
                 )}
               </div>
               <div>
@@ -1578,18 +1715,26 @@ export default function AdminUsersDirectory() {
                 </div>
                 {createForm.role !== "ntc_team" && createForm.role !== "admin" && (
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Pridelená zľava (cenník)</label>
-                    <select
-                      value={createForm.discountTierId}
-                      onChange={(e) => setCreateForm({ ...createForm, discountTierId: e.target.value })}
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-100 cursor-pointer"
-                    >
-                      {discountTiers.map((tier) => (
-                        <option key={tier.id} value={tier.id}>
-                          {tier.name} {tier.isPercentual ? (tier.discountPercent > 0 ? `(-${tier.discountPercent} %)` : "(0 %)") : (tier.price60 ? `(${tier.price60} €/h)` : "")}
-                        </option>
-                      ))}
-                    </select>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Pridelená zľava (%)</label>
+                    <div className="relative">
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={createForm.discountPercent}
+                        onFocus={(e) => e.currentTarget.select()}
+                        onChange={(e) =>
+                          setCreateForm({
+                            ...createForm,
+                            discountPercent: sanitizePercentDraft(e.target.value),
+                          })
+                        }
+                        placeholder="0"
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-3.5 pr-9 text-sm font-bold text-slate-900 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-100"
+                      />
+                      <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400">
+                        %
+                      </span>
+                    </div>
                   </div>
                 )}
               </div>
@@ -1731,18 +1876,26 @@ export default function AdminUsersDirectory() {
                 </div>
                 {editProfileForm.role !== "ntc_team" && editProfileForm.role !== "admin" && (
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Pridelená zľava (cenník)</label>
-                    <select
-                      value={editProfileForm.discountTierId}
-                      onChange={(e) => setEditProfileForm({ ...editProfileForm, discountTierId: e.target.value })}
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-100 cursor-pointer"
-                    >
-                      {discountTiers.map((tier) => (
-                        <option key={tier.id} value={tier.id}>
-                          {tier.name} {tier.isPercentual ? (tier.discountPercent > 0 ? `(-${tier.discountPercent} %)` : "(0 %)") : (tier.price60 ? `(${tier.price60} €/h)` : "")}
-                        </option>
-                      ))}
-                    </select>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Pridelená zľava (%)</label>
+                    <div className="relative">
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        value={editProfileForm.discountPercent}
+                        onFocus={(e) => e.currentTarget.select()}
+                        onChange={(e) =>
+                          setEditProfileForm({
+                            ...editProfileForm,
+                            discountPercent: sanitizePercentDraft(e.target.value),
+                          })
+                        }
+                        placeholder="0"
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-3.5 pr-9 text-sm font-bold text-slate-900 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-100"
+                      />
+                      <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400">
+                        %
+                      </span>
+                    </div>
                   </div>
                 )}
               </div>

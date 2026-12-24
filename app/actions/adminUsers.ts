@@ -14,12 +14,43 @@ import {
 } from "@/lib/auth/passwordHash";
 import { getCoreServiceDb } from "@/lib/server/supabase";
 import { isAllowedBookingDuration } from "@/lib/bookings/rolePolicy";
+import {
+  formatDiscountTierIdFromPercent,
+  formatDiscountTierLabel,
+  parseCustomDiscountPercent,
+  parseDiscountPercentInput,
+} from "@/lib/bookings/pricing";
 import { logActivity } from "@/lib/server/auditLog";
 
 
 const ALLOWED_ROLES: BookingRole[] = ["admin", "user", "trainer", "ntc_team"];
 const USERS_PAGE_SIZE = 7;
 const TENANT_ID = "595cbb6c-1019-41ae-b1c2-a60c13c8dcdf";
+
+function normalizeAndValidateDiscountTierId(
+  rawTierId?: string | null
+): { valid: true; tierId: string } | { valid: false; error: string } {
+  const clean = (rawTierId ?? "").trim();
+  if (!clean || clean === "tier-base") {
+    return { valid: true, tierId: "tier-base" };
+  }
+  if (clean.startsWith("pct:")) {
+    const pct = parseCustomDiscountPercent(clean);
+    if (pct === null) {
+      return { valid: false, error: "Zľava musí byť platné číslo od 0 do 100 %." };
+    }
+    return { valid: true, tierId: formatDiscountTierIdFromPercent(pct) };
+  }
+  if (/^\d+(?:[.,]\d{1,2})?%?$/.test(clean)) {
+    const parsed = parseDiscountPercentInput(clean);
+    if (!parsed.valid) return parsed;
+    return { valid: true, tierId: parsed.tierId };
+  }
+  if (/^tier-[a-zA-Z0-9_-]{1,64}$/.test(clean)) {
+    return { valid: true, tierId: clean };
+  }
+  return { valid: false, error: "Zľava musí byť platné číslo od 0 do 100 %." };
+}
 
 function logAdminCryptoInternalFailure(context: string, err: CryptoInternalError): void {
   console.error(`[ADMIN_AUTH_CRYPTO_INTERNAL_ERROR] context=${context} operation=${err.operation} code=${err.errorCode || "none"}`);
@@ -176,8 +207,15 @@ export async function updateBookingUserRoleAction(userId: string, role: BookingR
 export async function updateBookingUserDiscountTierAction(userId: string, discountTierId: string) {
   const context = await requireCurrentAdmin();
   if (!context) return { success: false as const, error: "Nemáte oprávnenie meniť zľavovú hladinu." };
+  if (!userId || typeof userId !== "string") {
+    return { success: false as const, error: "Neplatný identifikátor používateľa." };
+  }
 
-  const cleanTierId = (discountTierId || "tier-base").trim();
+  const tierValidation = normalizeAndValidateDiscountTierId(discountTierId);
+  if (!tierValidation.valid) {
+    return { success: false as const, error: tierValidation.error };
+  }
+  const cleanTierId = tierValidation.tierId;
 
   const { data: user, error } = await context.db
     .from("booking_users")
@@ -595,7 +633,7 @@ export async function exportAdminUsersCsvAction(
     const balance = (walletMap.get(u.id) ?? 0).toFixed(2);
     const bookingsCount = bookingCountMap.get(u.id) ?? 0;
     const hasMs = u.has_multisport ? "Ano" : "Nie";
-    const tier = u.discount_tier_id || "tier-base";
+    const tier = formatDiscountTierLabel(u.discount_tier_id || "tier-base");
 
     lines.push([
       escapeCsv(u.id),
@@ -826,6 +864,11 @@ export async function createBookingUserByAdminAction(input: CreateAdminUserInput
   let user: any = null;
   let insertError: any = null;
 
+  const tierValidation = normalizeAndValidateDiscountTierId(input.discountTierId);
+  if (!tierValidation.valid) {
+    return { success: false as const, error: tierValidation.error };
+  }
+
   const insertPayload = {
     name: input.name.trim(),
     email: cleanEmail,
@@ -834,7 +877,7 @@ export async function createBookingUserByAdminAction(input: CreateAdminUserInput
     role,
     password_hash: passwordHash,
     has_multisport: Boolean(input.hasMultisport),
-    discount_tier_id: (input.discountTierId || "tier-base").trim(),
+    discount_tier_id: tierValidation.tierId,
     email_verified: true,
   };
 
@@ -1016,8 +1059,12 @@ export async function updateBookingUserProfileByAdminAction(userId: string, data
     updated_at: new Date().toISOString(),
     has_multisport: Boolean(data.hasMultisport),
   };
-  if (data.discountTierId) {
-    updateData.discount_tier_id = data.discountTierId.trim();
+  if (data.discountTierId !== undefined) {
+    const tierValidation = normalizeAndValidateDiscountTierId(data.discountTierId);
+    if (!tierValidation.valid) {
+      return { success: false as const, error: tierValidation.error };
+    }
+    updateData.discount_tier_id = tierValidation.tierId;
   }
   if (role && ALLOWED_ROLES.includes(role)) {
     updateData.role = role;

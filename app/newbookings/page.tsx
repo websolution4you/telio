@@ -60,13 +60,23 @@ export default async function NewBookingsPage() {
 
     if (session) {
       const policyDb = getCoreServiceDb();
-      const { data: policyUser } = await policyDb
-        .from("booking_users")
-        .select("role")
+      let { data: policyUser, error: policyUserError } = await (policyDb.from("booking_users") as any)
+        .select("role, discount_tier_id")
         .eq("id", session.userId)
         .maybeSingle();
+      if (policyUserError && (policyUserError.message?.includes("discount_tier_id") || (policyUserError as any).code === "PGRST204")) {
+        const retryPolicyUser = await policyDb
+          .from("booking_users")
+          .select("role")
+          .eq("id", session.userId)
+          .maybeSingle();
+        policyUser = retryPolicyUser.data;
+      }
       if (policyUser?.role) {
         currentUser.role = policyUser.role;
+      }
+      if (policyUser && "discount_tier_id" in policyUser) {
+        currentUser.discountTierId = (policyUser as any).discount_tier_id || "tier-base";
       }
     }
   }

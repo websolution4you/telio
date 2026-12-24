@@ -10,7 +10,18 @@ import {
   type RoleBookingPolicyInput,
 } from "@/app/actions/adminUsers";
 import { fetchPricelistsAction } from "@/app/actions/pricelists";
+import {
+  formatDiscountTierLabel,
+  getEffectiveDiscountPercent,
+  parseDiscountPercentInput,
+  resolveEffectiveDiscountTier,
+} from "@/lib/bookings/pricing";
 import { DEFAULT_DISCOUNT_TIERS, DiscountTier } from "@/lib/bookings/pricingTypes";
+
+const sanitizePercentDraft = (raw: string): string => {
+  const cleaned = raw.replace(/[^0-9.,]/g, "");
+  return cleaned.replace(/^0+(\d)/, "$1");
+};
 import type { BookingRole } from "@/lib/auth/bookingAuth";
 import {
   type AdminReservationCategory,
@@ -70,7 +81,8 @@ export default function AdminUsersAndRoles() {
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
   const [pendingRoles, setPendingRoles] = useState<Record<string, BookingRole>>({});
-  const [pendingTiers, setPendingTiers] = useState<Record<string, string>>({});
+  const [pendingDiscounts, setPendingDiscounts] = useState<Record<string, string>>({});
+  const [savedDiscountUserId, setSavedDiscountUserId] = useState("");
   const [savingUserId, setSavingUserId] = useState("");
   const [savingTierUserId, setSavingTierUserId] = useState("");
   const [savingRole, setSavingRole] = useState<BookingRole | null>(null);
@@ -120,7 +132,7 @@ export default function AdminUsersAndRoles() {
         setTotalUsers(result.totalUsers);
         setTotalPages(result.totalPages);
         setPendingRoles({});
-        setPendingTiers({});
+        setPendingDiscounts({});
       } else {
         setError(result.error || "Chyba načítania používateľov");
       }
@@ -141,7 +153,7 @@ export default function AdminUsersAndRoles() {
           setTotalUsers(result.totalUsers);
           setTotalPages(result.totalPages);
           setPendingRoles({});
-          setPendingTiers({});
+          setPendingDiscounts({});
         } else {
           setError(result.error || "Chyba načítania používateľov");
         }
@@ -164,14 +176,35 @@ export default function AdminUsersAndRoles() {
     });
   };
 
-  const selectTier = (userId: string, tierId: string) => {
-    const currentTier = users.find((user) => user.id === userId)?.discountTierId || "tier-base";
-    setPendingTiers((current) => {
+  const getUserSavedPercent = useCallback(
+    (tierId?: string) => getEffectiveDiscountPercent(tierId, discountTiers),
+    [discountTiers]
+  );
+
+  const changeDiscountInput = (user: AdminUser, rawValue: string) => {
+    const cleaned = sanitizePercentDraft(rawValue);
+    const savedPercent = getUserSavedPercent(user.discountTierId);
+    const savedTier = resolveEffectiveDiscountTier(user.discountTierId, discountTiers);
+
+    setPendingDiscounts((current) => {
       const next = { ...current };
-      if (currentTier === tierId) delete next[userId];
-      else next[userId] = tierId;
+      const parsed = parseDiscountPercentInput(cleaned);
+      if (cleaned !== "" && parsed.valid && savedTier.isPercentual && parsed.percent === savedPercent) {
+        delete next[user.id];
+      } else {
+        next[user.id] = cleaned;
+      }
       return next;
     });
+  };
+
+  const hasPendingDiscountChange = (user: AdminUser): boolean => {
+    if (!(user.id in pendingDiscounts)) return false;
+    const parsed = parseDiscountPercentInput(pendingDiscounts[user.id]);
+    if (!parsed.valid) return true;
+    const savedTier = resolveEffectiveDiscountTier(user.discountTierId, discountTiers);
+    const savedPercent = getUserSavedPercent(user.discountTierId);
+    return !savedTier.isPercentual || parsed.percent !== savedPercent;
   };
 
   const saveUserRole = async (user: AdminUser) => {
@@ -198,23 +231,43 @@ export default function AdminUsersAndRoles() {
   };
 
   const saveUserTier = async (user: AdminUser) => {
-    const newTier = pendingTiers[user.id];
-    if (!newTier || newTier === user.discountTierId) return;
+    const draft = user.id in pendingDiscounts ? pendingDiscounts[user.id] : String(getUserSavedPercent(user.discountTierId));
+    const parsed = parseDiscountPercentInput(draft);
+    if (!parsed.valid) {
+      setError(parsed.error);
+      return;
+    }
 
+    const savedTier = resolveEffectiveDiscountTier(user.discountTierId, discountTiers);
+    const savedPercent = getUserSavedPercent(user.discountTierId);
+    if (savedTier.isPercentual && parsed.percent === savedPercent) {
+      setPendingDiscounts((current) => {
+        const next = { ...current };
+        delete next[user.id];
+        return next;
+      });
+      return;
+    }
+
+    const newTier = parsed.tierId;
     setSavingTierUserId(user.id);
     setError("");
     setMessage("");
     const result = await updateBookingUserDiscountTierAction(user.id, newTier);
     if (!result.success) setError(result.error);
     else {
-      setUsers((current) => current.map((item) => item.id === user.id ? { ...item, discountTierId: newTier } : item));
-      setPendingTiers((current) => {
+      const storedTier = result.discountTierId || newTier;
+      setUsers((current) => current.map((item) => item.id === user.id ? { ...item, discountTierId: storedTier } : item));
+      setPendingDiscounts((current) => {
         const next = { ...current };
         delete next[user.id];
         return next;
       });
-      const tierName = discountTiers.find((t) => t.id === newTier)?.name || newTier;
-      setMessage(`Zľavová hladina používateľa ${user.name} bola nastavená na „${tierName}“.`);
+      setSavedDiscountUserId(user.id);
+      window.setTimeout(() => {
+        setSavedDiscountUserId((curr) => (curr === user.id ? "" : curr));
+      }, 2000);
+      setMessage(`Zľava používateľa ${user.name} bola nastavená na ${formatDiscountTierLabel(storedTier, discountTiers)}.`);
     }
     setSavingTierUserId("");
   };
@@ -482,31 +535,72 @@ export default function AdminUsersAndRoles() {
                         </div>
                       </td>
                       <td className="px-5 py-4">
-                        <div className="flex items-center gap-2">
-                          <select
-                            value={pendingTiers[user.id] || user.discountTierId || "tier-base"}
-                            disabled={savingTierUserId === user.id}
-                            onChange={(event) => selectTier(user.id, event.target.value)}
-                            className="min-w-44 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 shadow-2xs transition hover:border-slate-300 focus:border-emerald-500 focus:outline-hidden disabled:cursor-not-allowed disabled:bg-slate-100 cursor-pointer"
-                          >
-                            {discountTiers.map((tier) => (
-                              <option key={tier.id} value={tier.id}>
-                                {tier.name} {tier.isPercentual ? (tier.discountPercent > 0 ? `(-${tier.discountPercent} %)` : "(0 %)") : (tier.price60 ? `(${tier.price60} €/h)` : "")}
-                              </option>
-                            ))}
-                          </select>
-                          {pendingTiers[user.id] && (
-                            <button
-                              type="button"
-                              disabled={savingTierUserId === user.id}
-                              onClick={() => void saveUserTier(user)}
-                              className="flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-700 disabled:opacity-50 cursor-pointer active:scale-[0.98]"
-                            >
-                              {savingTierUserId === user.id && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                              Uložiť
-                            </button>
-                          )}
-                        </div>
+                        {(pendingRoles[user.id] || user.role) === "admin" || (pendingRoles[user.id] || user.role) === "ntc_team" ? (
+                          <span className="font-mono text-slate-400 font-bold">—</span>
+                        ) : (
+                          (() => {
+                            const draftValue =
+                              user.id in pendingDiscounts
+                                ? pendingDiscounts[user.id]
+                                : String(getUserSavedPercent(user.discountTierId));
+                            const parsedDraft = parseDiscountPercentInput(draftValue);
+                            const isDirty = hasPendingDiscountChange(user);
+                            const isSaving = savingTierUserId === user.id;
+                            const isJustSaved = savedDiscountUserId === user.id && !isDirty;
+
+                            return (
+                              <div className="flex items-center gap-2">
+                                <div className="relative w-24 shrink-0">
+                                  <input
+                                    type="text"
+                                    inputMode="decimal"
+                                    value={draftValue}
+                                    disabled={isSaving}
+                                    onFocus={(event) => event.currentTarget.select()}
+                                    onChange={(event) => changeDiscountInput(user, event.target.value)}
+                                    onKeyDown={(event) => {
+                                      if (event.key === "Enter") {
+                                        event.preventDefault();
+                                        if (isDirty) void saveUserTier(user);
+                                      }
+                                    }}
+                                    placeholder="0"
+                                    aria-label={`Zľava v percentách pre ${user.name}`}
+                                    className={`w-full rounded-xl border bg-white py-2 pl-3 pr-7 text-xs font-bold text-slate-800 shadow-2xs transition focus:outline-hidden disabled:cursor-not-allowed disabled:bg-slate-100 ${
+                                      !parsedDraft.valid
+                                        ? "border-rose-400 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/15"
+                                        : isDirty
+                                          ? "border-emerald-500 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/15"
+                                          : "border-slate-200 hover:border-slate-300 focus:border-slate-400"
+                                    }`}
+                                  />
+                                  <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
+                                    %
+                                  </span>
+                                </div>
+                                <button
+                                  type="button"
+                                  disabled={isSaving || !isDirty || !parsedDraft.valid}
+                                  onClick={() => void saveUserTier(user)}
+                                  className={`flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition shrink-0 ${
+                                    isDirty && parsedDraft.valid
+                                      ? "bg-emerald-600 text-white shadow-xs hover:bg-emerald-700 cursor-pointer active:scale-[0.98]"
+                                      : isJustSaved
+                                        ? "border border-emerald-200 bg-emerald-50 text-emerald-700 cursor-default"
+                                        : "border border-slate-200 bg-slate-100 text-slate-400 cursor-default"
+                                  }`}
+                                >
+                                  {isSaving ? (
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                  ) : isJustSaved ? (
+                                    <Check className="h-3.5 w-3.5" />
+                                  ) : null}
+                                  <span>{isJustSaved ? "Uložené" : "Uložiť"}</span>
+                                </button>
+                              </div>
+                            );
+                          })()
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -603,37 +697,75 @@ export default function AdminUsersAndRoles() {
                     </div>
 
                     {/* Nastavenie zľavy na mobile */}
-                    <div className="mt-3.5 border-t border-slate-100 pt-3">
-                      <label className="block text-[10.5px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
-                        Pridelená zľava (cenník)
-                      </label>
-                      <div className="flex flex-col gap-2">
-                        <select
-                          value={pendingTiers[user.id] || user.discountTierId || "tier-base"}
-                          disabled={savingTierUserId === user.id}
-                          onChange={(event) => selectTier(user.id, event.target.value)}
-                          className="w-full rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-2 text-xs font-bold text-slate-700 shadow-2xs focus:border-emerald-500 focus:bg-white focus:outline-hidden disabled:cursor-not-allowed disabled:bg-slate-100 cursor-pointer"
-                        >
-                          {discountTiers.map((tier) => (
-                            <option key={tier.id} value={tier.id}>
-                              {tier.name} {tier.isPercentual ? (tier.discountPercent > 0 ? `(-${tier.discountPercent} %)` : "(0 %)") : (tier.price60 ? `(${tier.price60} €/h)` : "")}
-                            </option>
-                          ))}
-                        </select>
+                    {activeRole !== "admin" && activeRole !== "ntc_team" && (
+                      <div className="mt-3.5 border-t border-slate-100 pt-3">
+                        <label className="block text-[10.5px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+                          Pridelená zľava (%)
+                        </label>
+                        {(() => {
+                          const draftValue =
+                            user.id in pendingDiscounts
+                              ? pendingDiscounts[user.id]
+                              : String(getUserSavedPercent(user.discountTierId));
+                          const parsedDraft = parseDiscountPercentInput(draftValue);
+                          const isDirty = hasPendingDiscountChange(user);
+                          const isSaving = savingTierUserId === user.id;
+                          const isJustSaved = savedDiscountUserId === user.id && !isDirty;
 
-                        {pendingTiers[user.id] && (
-                          <button
-                            type="button"
-                            disabled={savingTierUserId === user.id}
-                            onClick={() => void saveUserTier(user)}
-                            className="flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-700 disabled:opacity-50 cursor-pointer active:scale-[0.98] w-full"
-                          >
-                            {savingTierUserId === user.id && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                            Uložiť zľavu
-                          </button>
-                        )}
+                          return (
+                            <div className="flex items-center gap-2">
+                              <div className="relative flex-1">
+                                <input
+                                  type="text"
+                                  inputMode="decimal"
+                                  value={draftValue}
+                                  disabled={isSaving}
+                                  onFocus={(event) => event.currentTarget.select()}
+                                  onChange={(event) => changeDiscountInput(user, event.target.value)}
+                                  onKeyDown={(event) => {
+                                    if (event.key === "Enter") {
+                                      event.preventDefault();
+                                      if (isDirty) void saveUserTier(user);
+                                    }
+                                  }}
+                                  placeholder="0"
+                                  aria-label={`Zľava v percentách pre ${user.name}`}
+                                  className={`w-full rounded-xl border bg-slate-50/80 py-2 pl-3 pr-8 text-xs font-bold text-slate-800 shadow-2xs focus:bg-white focus:outline-hidden disabled:cursor-not-allowed disabled:bg-slate-100 ${
+                                    !parsedDraft.valid
+                                      ? "border-rose-400 focus:border-rose-500"
+                                      : isDirty
+                                        ? "border-emerald-500 focus:border-emerald-600"
+                                        : "border-slate-200"
+                                  }`}
+                                />
+                                <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">
+                                  %
+                                </span>
+                              </div>
+                              <button
+                                type="button"
+                                disabled={isSaving || !isDirty || !parsedDraft.valid}
+                                onClick={() => void saveUserTier(user)}
+                                className={`flex items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition shrink-0 ${
+                                  isDirty && parsedDraft.valid
+                                    ? "bg-emerald-600 text-white shadow-xs hover:bg-emerald-700 cursor-pointer active:scale-[0.98]"
+                                    : isJustSaved
+                                      ? "border border-emerald-200 bg-emerald-50 text-emerald-700 cursor-default"
+                                      : "border border-slate-200 bg-slate-100 text-slate-400 cursor-default"
+                                }`}
+                              >
+                                {isSaving ? (
+                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                ) : isJustSaved ? (
+                                  <Check className="h-3.5 w-3.5" />
+                                ) : null}
+                                <span>{isJustSaved ? "Uložené" : "Uložiť"}</span>
+                              </button>
+                            </div>
+                          );
+                        })()}
                       </div>
-                    </div>
+                    )}
                   </div>
                 );
               })}

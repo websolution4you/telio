@@ -42,6 +42,135 @@ export type NtcPricingResult = {
   formattedPrice: string;
 };
 
+const CUSTOM_DISCOUNT_TIER_PREFIX = "pct:";
+
+/**
+ * Parses a custom percentage discount tier ID (e.g. "pct:13" or "pct:12.5").
+ * Returns a finite number in [0, 100] rounded to at most 2 decimals, or null if not a valid custom pct tier ID.
+ */
+export function parseCustomDiscountPercent(tierId?: string | null): number | null {
+  if (typeof tierId !== "string") return null;
+  const trimmed = tierId.trim();
+  if (!trimmed.startsWith(CUSTOM_DISCOUNT_TIER_PREFIX)) return null;
+  const rawNum = trimmed.slice(CUSTOM_DISCOUNT_TIER_PREFIX.length).replace(",", ".");
+  if (!/^\d+(?:\.\d{1,2})?$/.test(rawNum)) return null;
+  const parsed = Number(rawNum);
+  if (!Number.isFinite(parsed) || parsed < 0 || parsed > 100) return null;
+  return Math.round(parsed * 100) / 100;
+}
+
+/**
+ * Formats a validated percentage [0, 100] into a canonical discount_tier_id string.
+ * 0% maps to "tier-base"; >0% maps to "pct:<percent>".
+ */
+export function formatDiscountTierIdFromPercent(percent: number): string {
+  if (!Number.isFinite(percent) || percent <= 0) return "tier-base";
+  const clamped = Math.min(100, Math.max(0, Math.round(percent * 100) / 100));
+  return clamped <= 0 ? "tier-base" : `${CUSTOM_DISCOUNT_TIER_PREFIX}${clamped}`;
+}
+
+/**
+ * Validates and parses a user-entered percentage discount (e.g. "13", "12,5", "0", "").
+ */
+export function parseDiscountPercentInput(
+  raw: string | number | null | undefined
+): { valid: true; percent: number; tierId: string } | { valid: false; error: string } {
+  if (raw === null || raw === undefined) {
+    return { valid: true, percent: 0, tierId: "tier-base" };
+  }
+  const str = String(raw).trim().replace(/%/g, "").trim().replace(",", ".");
+  if (str === "") {
+    return { valid: true, percent: 0, tierId: "tier-base" };
+  }
+  if (!/^\d+(?:\.\d{1,2})?$/.test(str)) {
+    return { valid: false, error: "Zadajte platnú percentuálnu zľavu od 0 do 100 % (max. 2 desatinné miesta)." };
+  }
+  const num = Number(str);
+  if (!Number.isFinite(num) || num < 0 || num > 100) {
+    return { valid: false, error: "Zľava musí byť v rozsahu od 0 do 100 %." };
+  }
+  const rounded = Math.round(num * 100) / 100;
+  return {
+    valid: true,
+    percent: rounded,
+    tierId: formatDiscountTierIdFromPercent(rounded),
+  };
+}
+
+/**
+ * Resolves any stored discount_tier_id (custom "pct:X", legacy "tier-10", or pricelist custom tier)
+ * into an effective DiscountTier object.
+ */
+export function resolveEffectiveDiscountTier(
+  userDiscountTierId?: string | null,
+  discountTiers?: DiscountTier[] | null
+): DiscountTier {
+  const customPct = parseCustomDiscountPercent(userDiscountTierId);
+  if (customPct !== null) {
+    if (customPct <= 0) {
+      return {
+        id: "tier-base",
+        name: "Základná cena",
+        isDefault: true,
+        isPercentual: true,
+        percentageOfBase: 100,
+        discountPercent: 0,
+      };
+    }
+    return {
+      id: formatDiscountTierIdFromPercent(customPct),
+      name: `Zľava ${customPct} %`,
+      isPercentual: true,
+      percentageOfBase: Math.max(0, Math.round((100 - customPct) * 100) / 100),
+      discountPercent: customPct,
+    };
+  }
+
+  const tiers = discountTiers && discountTiers.length > 0 ? discountTiers : DEFAULT_DISCOUNT_TIERS;
+  if (userDiscountTierId) {
+    const matched =
+      tiers.find((t) => t.id === userDiscountTierId) ||
+      DEFAULT_DISCOUNT_TIERS.find((t) => t.id === userDiscountTierId);
+    if (matched) return matched;
+  }
+
+  return tiers.find((t) => t.isDefault) || tiers[0] || DEFAULT_DISCOUNT_TIERS[0];
+}
+
+/**
+ * Returns the effective percentage discount [0..100] for a stored discount_tier_id.
+ */
+export function getEffectiveDiscountPercent(
+  userDiscountTierId?: string | null,
+  discountTiers?: DiscountTier[] | null
+): number {
+  const tier = resolveEffectiveDiscountTier(userDiscountTierId, discountTiers);
+  if (!tier.isPercentual) return 0;
+  const pct =
+    typeof tier.discountPercent === "number"
+      ? tier.discountPercent
+      : Math.max(0, 100 - (tier.percentageOfBase ?? 100));
+  return Math.min(100, Math.max(0, Math.round(pct * 100) / 100));
+}
+
+/**
+ * Formats a human-readable label for a user's discount tier in admin UI / badges / exports.
+ */
+export function formatDiscountTierLabel(
+  userDiscountTierId?: string | null,
+  discountTiers?: DiscountTier[] | null
+): string {
+  const tier = resolveEffectiveDiscountTier(userDiscountTierId, discountTiers);
+  if (tier.isPercentual) {
+    const pct = getEffectiveDiscountPercent(userDiscountTierId, discountTiers);
+    return pct > 0 ? `${pct} %` : "0 % (Základná cena)";
+  }
+  if (typeof tier.price60 === "number" && tier.price60 > 0) {
+    return `${tier.name} (${tier.price60} €/h)`;
+  }
+  return tier.name;
+}
+
 /**
  * Normalizes court ID or sport string to a canonical NTC sport type.
  */
@@ -194,13 +323,11 @@ export function calculateNtcBookingPrice(
   const nonMemberSurchargeEur = !isRegistered ? (pricelist?.nonMemberSurchargeEur ?? 2.00) : 0.00;
   const basePriceWithSurcharge = totalPrice + nonMemberSurchargeEur;
 
-  // Pridelená zľava na používateľa (zľavová hladina z cenníka)
+  // Pridelená zľava na používateľa (vlastné percento "pct:X" alebo zľavová hladina z cenníka)
   const discountTiers = (pricelist?.discountTiers && pricelist.discountTiers.length > 0)
     ? pricelist.discountTiers
     : DEFAULT_DISCOUNT_TIERS;
-  const activeTier = userDiscountTierId
-    ? discountTiers.find((t) => t.id === userDiscountTierId)
-    : discountTiers.find((t) => t.isDefault) || discountTiers[0];
+  const activeTier = resolveEffectiveDiscountTier(userDiscountTierId, discountTiers);
 
   let userDiscountEur = 0;
   let userDiscountPercent = 0;
