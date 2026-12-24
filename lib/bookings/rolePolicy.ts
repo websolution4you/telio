@@ -10,17 +10,26 @@ export type RoleBookingPolicy = {
   canMakeRecurring?: boolean;
 };
 
-export function getDurationOptions(maxMinutes: number): number[] {
+export function getMinBookingDurationMinutes(role?: BookingRole | string | null): number {
+  return role === "admin" || role === "ntc_team" ? 30 : 60;
+}
+
+export function getDurationOptions(maxMinutes: number, minMinutes = 60): number[] {
   const normalizedMax = Math.max(0, Math.floor(maxMinutes));
+  const normalizedMin = Math.max(30, Math.floor(minMinutes));
   const options: number[] = [];
-  for (let minutes = 30; minutes <= normalizedMax; minutes += 30) {
+  for (let minutes = normalizedMin; minutes <= normalizedMax; minutes += 30) {
     options.push(minutes);
   }
   return options;
 }
 
-export function isAllowedBookingDuration(durationMinutes: number, maxMinutes: number): boolean {
-  return getDurationOptions(maxMinutes).includes(durationMinutes);
+export function isAllowedBookingDuration(
+  durationMinutes: number,
+  maxMinutes: number,
+  minMinutes = 60
+): boolean {
+  return getDurationOptions(maxMinutes, minMinutes).includes(durationMinutes);
 }
 
 // Formattery s časovou zónou sú drahé na vytvorenie (hlavne na mobile) – vytvárame ich iba raz.

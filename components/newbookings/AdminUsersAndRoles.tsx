@@ -17,12 +17,13 @@ import {
   resolveEffectiveDiscountTier,
 } from "@/lib/bookings/pricing";
 import { DEFAULT_DISCOUNT_TIERS, DiscountTier } from "@/lib/bookings/pricingTypes";
+import { getMinBookingDurationMinutes } from "@/lib/bookings/rolePolicy";
+import type { BookingRole } from "@/lib/auth/bookingAuth";
 
 const sanitizePercentDraft = (raw: string): string => {
   const cleaned = raw.replace(/[^0-9.,]/g, "");
   return cleaned.replace(/^0+(\d)/, "$1");
 };
-import type { BookingRole } from "@/lib/auth/bookingAuth";
 import {
   type AdminReservationCategory,
   DEFAULT_ADMIN_CATEGORIES,
@@ -847,15 +848,17 @@ export default function AdminUsersAndRoles() {
                             onChange={(event) => changePolicy(role, "maxBookingDurationMinutes", Number(event.target.value))}
                             className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2.5 text-sm font-medium text-slate-900 shadow-2xs focus:border-emerald-500 focus:outline-hidden cursor-pointer"
                           >
-                            {durationLimits.map((minutes) => (
-                              <option key={minutes} value={minutes}>
-                                {minutes < 60
-                                  ? `${minutes} minút`
-                                  : minutes % 60
-                                    ? `${Math.floor(minutes / 60)} h ${minutes % 60} min`
-                                    : `${minutes / 60} h`}
-                              </option>
-                            ))}
+                            {durationLimits
+                              .filter((minutes) => minutes >= getMinBookingDurationMinutes(role))
+                              .map((minutes) => (
+                                <option key={minutes} value={minutes}>
+                                  {minutes < 60
+                                    ? `${minutes} minút`
+                                    : minutes % 60
+                                      ? `${Math.floor(minutes / 60)} h ${minutes % 60} min`
+                                      : `${minutes / 60} h`}
+                                </option>
+                              ))}
                           </select>
                         </label>
                         <label className="block text-xs font-bold text-slate-600">

@@ -13,7 +13,7 @@ import {
   CryptoInternalError,
 } from "@/lib/auth/passwordHash";
 import { getCoreServiceDb } from "@/lib/server/supabase";
-import { isAllowedBookingDuration } from "@/lib/bookings/rolePolicy";
+import { getMinBookingDurationMinutes, isAllowedBookingDuration } from "@/lib/bookings/rolePolicy";
 import {
   formatDiscountTierIdFromPercent,
   formatDiscountTierLabel,
@@ -264,8 +264,19 @@ export async function updateRoleBookingPolicyAction(input: RoleBookingPolicyInpu
   if (!integerFields.every(Number.isInteger)) {
     return { success: false as const, error: "Dĺžka rezervácie, počet dní a storno lehota musia byť celé čísla." };
   }
-  if (input.maxBookingDurationMinutes < 30 || input.maxBookingDurationMinutes > 1440 || !isAllowedBookingDuration(input.maxBookingDurationMinutes, input.maxBookingDurationMinutes)) {
-    return { success: false as const, error: "Povolené limity sú 30, 60, 90, 120 minút a potom celé hodiny." };
+  const minRoleDuration = getMinBookingDurationMinutes(input.role);
+  if (
+    input.maxBookingDurationMinutes < minRoleDuration ||
+    input.maxBookingDurationMinutes > 1440 ||
+    !isAllowedBookingDuration(input.maxBookingDurationMinutes, input.maxBookingDurationMinutes, minRoleDuration)
+  ) {
+    return {
+      success: false as const,
+      error:
+        minRoleDuration >= 60
+          ? "Minimálne povolené trvanie pre túto rolu je 1 hodina (60 minút)."
+          : "Povolené limity sú 30, 60, 90, 120 minút a potom celé hodiny.",
+    };
   }
   if (input.bookingHorizonDays < 0 || input.bookingHorizonDays > 730) {
     return { success: false as const, error: "Rezervačný horizont musí byť od 0 do 730 dní." };

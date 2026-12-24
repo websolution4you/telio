@@ -12,7 +12,7 @@ import { isUserHashUnverified } from "@/lib/auth/passwordHash";
 import { walletEnabledForUser } from "@/lib/server/wallet";
 import { calculateNtcBookingPrice } from "@/lib/bookings/pricing";
 import { getActivePricelist } from "@/app/actions/pricelists";
-import { createBratislavaIso, getBratislavaDateKey, getBratislavaDateParts, getCourtOperatingLimitMinutes, isAllowedBookingDuration, formatBratislavaDateTime, type RoleBookingPolicy } from "@/lib/bookings/rolePolicy";
+import { createBratislavaIso, getBratislavaDateKey, getBratislavaDateParts, getCourtOperatingLimitMinutes, getMinBookingDurationMinutes, isAllowedBookingDuration, formatBratislavaDateTime, type RoleBookingPolicy } from "@/lib/bookings/rolePolicy";
 import { courts as ntcCourts, type SportType, type BookingSubSlot, type Booking, type BookingStatus } from "@/lib/bookings/mockBookings";
 import { logActivity } from "@/lib/server/auditLog";
 import {
@@ -506,7 +506,8 @@ export async function createBookingAction(payload: {
             if (!policy.is_active) return { success: false, error: "Rezervácie sú pre vašu rolu momentálne deaktivované." };
 
             const durationMinutes = Math.round((bookingEndMs - bookingStartMs) / 60000);
-            if (!isAllowedBookingDuration(durationMinutes, Number(policy.max_booking_duration_minutes))) {
+            const minDurationMinutes = getMinBookingDurationMinutes(bookingUser.role);
+            if (!isAllowedBookingDuration(durationMinutes, Number(policy.max_booking_duration_minutes), minDurationMinutes)) {
                 return { success: false, error: "Vybraná dĺžka rezervácie nie je pre vašu rolu povolená." };
             }
             if (durationMinutes > getCourtOperatingLimitMinutes(payload.courtId, bookingStart)) {

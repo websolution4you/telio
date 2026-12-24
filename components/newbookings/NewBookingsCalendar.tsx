@@ -18,7 +18,7 @@ import type { Booking, Court, SportType } from "@/lib/bookings/mockBookings";
 import { openingHours } from "@/lib/bookings/mockBookings";
 import { calculateNtcBookingPrice, getPricelistForDate } from "@/lib/bookings/pricing";
 import type { NtcPricelist } from "@/lib/bookings/pricingTypes";
-import { createBratislavaIso, getBratislavaDateKey, getCourtOperatingLimitMinutes, getDurationOptions, type RoleBookingPolicy } from "@/lib/bookings/rolePolicy";
+import { createBratislavaIso, getBratislavaDateKey, getCourtOperatingLimitMinutes, getDurationOptions, getMinBookingDurationMinutes, type RoleBookingPolicy } from "@/lib/bookings/rolePolicy";
 import {
   type AdminReservationCategory,
   DEFAULT_ADMIN_CATEGORIES,
@@ -899,7 +899,16 @@ export default function NewBookingsCalendar({
           setTimeout(() => {
             const start = new Date(parsedDate);
             start.setHours(saved.hour, 0, 0, 0);
-            const options = getAvailableDurationOptions(saved.courtId, start);
+            const options = getAvailableDurationOptions(saved.courtId, start, currentUser.role);
+            if (!options.length) {
+              setDate(parsedDate);
+              setNotice(
+                getMinBookingDurationMinutes(currentUser.role) >= 60
+                  ? "Do najbližšej rezervácie alebo konca prevádzky nie je voľná aspoň 1 hodina."
+                  : "Do najbližšej rezervácie alebo konca prevádzky nie je voľných aspoň 30 minút."
+              );
+              return;
+            }
             setTitle("");
             setPhone(currentUser.phone || "");
             setDuration(options.includes(60) ? 60 : options[0] || 60);
@@ -1562,8 +1571,9 @@ export default function NewBookingsCalendar({
     setDatePickerOpen(false);
   };
 
-  const getAvailableDurationOptions = (courtId: string, start: Date) => {
-    if (currentUser?.role !== "admin" && rolePolicy && !rolePolicy.isActive) return [];
+  const getAvailableDurationOptions = (courtId: string, start: Date, roleOverride?: BookingUser["role"]) => {
+    const effectiveRole = roleOverride ?? currentUser?.role;
+    if (effectiveRole !== "admin" && rolePolicy && !rolePolicy.isActive) return [];
     const startDayKey = dateKey(start);
     const dayItems = items.filter((item) => {
       if (item.kind === "public-occupied") {
@@ -1612,13 +1622,14 @@ export default function NewBookingsCalendar({
     const minutesUntilNextBooking = nextStart
       ? Math.floor((nextStart.getTime() - start.getTime()) / 60000)
       : Number.POSITIVE_INFINITY;
-    const maxAllowed = rolePolicy?.maxBookingDurationMinutes ?? (currentUser?.role === "admin" ? 720 : 120);
+    const maxAllowed = rolePolicy?.maxBookingDurationMinutes ?? (effectiveRole === "admin" ? 720 : 120);
+    const minAllowed = getMinBookingDurationMinutes(effectiveRole);
     const availableMinutes = Math.min(
       maxAllowed,
       getCourtOperatingLimitMinutes(courtId, start),
       minutesUntilNextBooking
     );
-    return getDurationOptions(availableMinutes);
+    return getDurationOptions(availableMinutes, minAllowed);
   };
 
   const handleAuthSuccess = (user?: BookingUser) => {
@@ -1701,7 +1712,16 @@ export default function NewBookingsCalendar({
           setTimeout(() => {
             const start = new Date(slotToOpen.date);
             start.setHours(slotToOpen.hour, 0, 0, 0);
-            const options = getAvailableDurationOptions(slotToOpen.courtId, start);
+            const options = getAvailableDurationOptions(slotToOpen.courtId, start, user.role);
+            if (!options.length) {
+              setDate(slotToOpen.date);
+              setNotice(
+                getMinBookingDurationMinutes(user.role) >= 60
+                  ? "Do najbližšej rezervácie alebo konca prevádzky nie je voľná aspoň 1 hodina."
+                  : "Do najbližšej rezervácie alebo konca prevádzky nie je voľných aspoň 30 minút."
+              );
+              return;
+            }
             setTitle("");
             setPhone(user.phone || "");
             setDuration(options.includes(60) ? 60 : options[0] || 60);
@@ -1778,7 +1798,13 @@ export default function NewBookingsCalendar({
         return setNotice(`Tento dátum je v režime náhľadu obsadenosti. Rezerváciu môžete vytvoriť najviac ${formatHorizonDaysSk(bookingHorizonDays)} vopred.`);
       }
       const options = getAvailableDurationOptions(courtId, start);
-      if (!options.length) return setNotice("Do najbližšej rezervácie alebo konca prevádzky nie je voľných aspoň 30 minút.");
+      if (!options.length) {
+        return setNotice(
+          getMinBookingDurationMinutes(currentUser.role) >= 60
+            ? "Do najbližšej rezervácie alebo konca prevádzky nie je voľná aspoň 1 hodina."
+            : "Do najbližšej rezervácie alebo konca prevádzky nie je voľných aspoň 30 minút."
+        );
+      }
       setTitle(""); setPhone(currentUser.phone || ""); setDuration(options.includes(60) ? 60 : options[0]); setMultisportCardsCount(0); setNotice(""); setSlot({ courtId, date: new Date(targetDate), hour });
     } else {
       const options = getAvailableDurationOptions(courtId, start);
@@ -2542,8 +2568,11 @@ export default function NewBookingsCalendar({
                         )
                       ) : isClayPartial16 ? (
                         <div className="flex h-full min-h-[72px] w-full overflow-hidden rounded-2xl border border-slate-200/70 shadow-xs">
-                          {isPast ? (
-                            <div className="h-full w-1/2 cursor-not-allowed bg-slate-100/40 border-r border-slate-200/50" />
+                          {isPast || (currentUser && getMinBookingDurationMinutes(currentUser.role) > 30) ? (
+                            <div
+                              className="h-full w-1/2 cursor-not-allowed bg-slate-100/40 border-r border-slate-200/50"
+                              title={currentUser && getMinBookingDurationMinutes(currentUser.role) > 30 ? "Minimálna dĺžka rezervácie je 1 hodina" : undefined}
+                            />
                           ) : isBeyondHorizon ? (
                             <button
                               type="button"

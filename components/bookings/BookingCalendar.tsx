@@ -1341,7 +1341,9 @@ export default function BookingCalendar({ courts, initialItems, initialAccessMod
                         onChange={(e) => setFormDurationMinutes(parseInt(e.target.value))}
                         className="w-full h-14 pl-12 pr-10 text-sm text-white bg-white/5 border border-white/5 rounded-xl outline-none focus:bg-cyan-500/5 focus:border-cyan-500/30 focus:ring-1 focus:ring-cyan-500/30 transition-all appearance-none"
                       >
-                        <option value={30} className="bg-slate-900 text-white">30 minút</option>
+                        {(currentUser?.role === "admin" || currentUser?.role === "ntc_team") && (
+                          <option value={30} className="bg-slate-900 text-white">30 minút</option>
+                        )}
                         <option value={60} className="bg-slate-900 text-white">1 hodina</option>
                         <option value={90} className="bg-slate-900 text-white">1,5 hodiny</option>
                         <option value={120} className="bg-slate-900 text-white">2 hodiny</option>
