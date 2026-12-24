@@ -1,10 +1,10 @@
 "use server";
 
 import { getCoreDb, getCoreServiceDb } from "@/lib/server/supabase";
-import { 
-    createCalendarEvent, 
-    deleteCalendarEvent, 
-    listCalendarEvents 
+import {
+    createCalendarEvent,
+    deleteCalendarEvent,
+    listCalendarEvents
 } from "@/lib/server/calendarAdapter";
 import { revalidatePath } from "next/cache";
 import { getSession, type BookingRole } from "@/lib/auth/bookingAuth";
@@ -105,7 +105,7 @@ async function getVerifiedBookingCaller(): Promise<
 function parseGCalEvent(event: any) {
     const summary = event.summary || "";
     const description = event.description || "";
-    
+
     // Default values
     let courtId = "";
     let customerName = "";
@@ -124,7 +124,7 @@ function parseGCalEvent(event: any) {
         if (parts.length >= 2) {
             const key = parts[0].trim().toLowerCase();
             const val = parts.slice(1).join(":").trim();
-            
+
             if (key === "kurt id" || key === "court id" || key === "courtid" || key === "court") {
                 courtId = val;
                 hasStructuredLines = true;
@@ -456,7 +456,7 @@ export async function createBookingAction(payload: {
         const session = await getSession();
         if (!session) {
             return { success: false, error: "Pre vytvorenie rezervácie sa musíte prihlásiť." };
-                }
+        }
 
         const db = getCoreDb();
         const serviceDb = getCoreServiceDb();
@@ -526,7 +526,7 @@ export async function createBookingAction(payload: {
         }
 
         console.log(`Creating booking in Supabase for NTC Tenant: ${TENANT_ID}`);
-        
+
         // 1. Check for overlapping bookings in Supabase for the same court
 
         const searchRangeStart = new Date(bookingStartMs - 24 * 60 * 60 * 1000).toISOString();
@@ -1717,7 +1717,7 @@ export async function rescheduleBookingAction(payload: {
             try {
                 const parsed = typeof row.notes === "string" ? JSON.parse(row.notes) : (row.notes || {});
                 rowCourtId = parsed.courtId || "";
-            } catch (e) {}
+            } catch (e) { }
             if (rowCourtId !== payload.newCourtId) return false;
 
             const exStartMs = new Date(row.start_at).getTime();
@@ -1835,7 +1835,7 @@ export async function fetchUserDashboardDataAction() {
 
         const bookings = (dbBookings || []).map(row => {
             let notesObj: any = {};
-            try { notesObj = typeof row.notes === "string" ? JSON.parse(row.notes) : (row.notes || {}); } catch (e) {}
+            try { notesObj = typeof row.notes === "string" ? JSON.parse(row.notes) : (row.notes || {}); } catch (e) { }
             return {
                 id: row.id,
                 courtId: row.court_id || notesObj.courtId || "unknown",
@@ -1859,15 +1859,15 @@ export async function fetchUserDashboardDataAction() {
         const nowIso = now.toISOString();
         const firstDayOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
         const currentMonthBookings = bookings.filter(b => b.start >= firstDayOfMonth && b.status !== "cancelled");
-        
+
         let pastHoursThisMonth = 0;
         let futureHoursThisMonth = 0;
-        
+
         currentMonthBookings.forEach(b => {
             const start = new Date(b.start).getTime();
             const end = new Date(b.end).getTime();
             const duration = (end - start) / (1000 * 60 * 60);
-            
+
             if (b.start < nowIso) {
                 pastHoursThisMonth += duration;
             } else {
@@ -1894,15 +1894,15 @@ export async function fetchUserDashboardDataAction() {
             cancellationDeadlineHours = 0;
         }
 
-        return { 
-            success: true, 
+        return {
+            success: true,
             bookings,
             cancellationDeadlineHours,
-            stats: { 
+            stats: {
                 pastHoursThisMonth,
-                futureHoursThisMonth, 
-                totalBookings: currentMonthBookings.length 
-            } 
+                futureHoursThisMonth,
+                totalBookings: currentMonthBookings.length
+            }
         };
     } catch (e: any) {
         console.error("fetchUserDashboardDataAction failed:", e);
@@ -1919,7 +1919,7 @@ function calculateBookingPrice(courtId: string, startIso: string, endIso: string
     const day = start.getDay(); // 0 = Sun, 6 = Sat
     const hour = start.getHours();
     const isWeekend = day === 0 || day === 6;
-    
+
     let hourlyRate = 0;
     const court = courtId.toLowerCase();
 
@@ -1957,8 +1957,8 @@ export async function fetchAdminDashboardDataAction() {
 
         const bookings = (dbBookings || []).map(row => {
             let notesObj: any = {};
-            try { notesObj = typeof row.notes === "string" ? JSON.parse(row.notes) : (row.notes || {}); } catch (e) {}
-            
+            try { notesObj = typeof row.notes === "string" ? JSON.parse(row.notes) : (row.notes || {}); } catch (e) { }
+
             let hasCard = false;
             if (row.booking_users?.card_number) {
                 hasCard = true;
@@ -1968,8 +1968,8 @@ export async function fetchAdminDashboardDataAction() {
                     hasCard = true;
                 }
             }
-            
-                        const storedPrice = row.price_eur === null || row.price_eur === undefined ? null : Number(row.price_eur);
+
+            const storedPrice = row.price_eur === null || row.price_eur === undefined ? null : Number(row.price_eur);
             const price = storedPrice !== null && Number.isFinite(storedPrice)
                 ? storedPrice
                 : calculateBookingPrice(notesObj.courtId || "unknown", row.start_at, row.end_at, hasCard);
@@ -1993,20 +1993,20 @@ export async function fetchAdminDashboardDataAction() {
         const nowIso = now.toISOString();
         const firstDayOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
         const currentMonthBookings = bookings.filter(b => b.start >= firstDayOfMonth && b.status === "confirmed");
-        
+
         let pastHoursThisMonth = 0;
         let futureHoursThisMonth = 0;
         let pastRevenueThisMonth = 0;
         let futureRevenueThisMonth = 0;
-        const customerHours: Record<string, {name: string, hours: number, count: number, revenue: number}> = {};
+        const customerHours: Record<string, { name: string, hours: number, count: number, revenue: number }> = {};
         const heatmap = Array(7).fill(0).map(() => Array(24).fill(0));
-        
+
         currentMonthBookings.forEach(b => {
             // Hours calculation
             const start = new Date(b.start).getTime();
             const end = new Date(b.end).getTime();
             const duration = (end - start) / (1000 * 60 * 60);
-            
+
             if (b.start < nowIso) {
                 pastHoursThisMonth += duration;
                 pastRevenueThisMonth += b.price;
@@ -2014,7 +2014,7 @@ export async function fetchAdminDashboardDataAction() {
                 futureHoursThisMonth += duration;
                 futureRevenueThisMonth += b.price;
             }
-            
+
             // Customer grouping
             const rawName = b.customerName || "Neznámy zákazník";
             const key = rawName.trim().toLowerCase();
@@ -2024,34 +2024,34 @@ export async function fetchAdminDashboardDataAction() {
             customerHours[key].hours += duration;
             customerHours[key].count += 1;
             customerHours[key].revenue += b.price;
-            
+
             // Heatmap calculation (0 = Mon, 6 = Sun)
             const date = new Date(b.start);
-            let day = date.getDay() - 1; 
+            let day = date.getDay() - 1;
             if (day === -1) day = 6;
             const hour = date.getHours();
             heatmap[day][hour] += 1;
         });
-        
+
         const topCustomers = Object.values(customerHours)
             .sort((a, b) => b.revenue - a.revenue)
             .slice(0, 5);
-            
+
         const activeCustomers = Object.keys(customerHours).length;
 
-        return { 
-            success: true, 
-            bookings, 
-            stats: { 
+        return {
+            success: true,
+            bookings,
+            stats: {
                 pastHoursThisMonth,
                 futureHoursThisMonth,
                 pastRevenueThisMonth,
                 futureRevenueThisMonth,
-                totalBookings: currentMonthBookings.length, 
+                totalBookings: currentMonthBookings.length,
                 activeCustomers,
                 topCustomers,
                 heatmap
-            } 
+            }
         };
     } catch (e: any) {
         console.error("fetchAdminDashboardDataAction failed:", e);
@@ -2069,7 +2069,7 @@ export async function restoreBookingAction(id: string) {
         const db = getCoreDb();
 
         const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
-        
+
         let query = db.from("bookings").select("id, user_id, tenant_id, start_at, end_at, status");
         if (isUuid) {
             query = query.eq("id", id);
@@ -2096,7 +2096,7 @@ export async function restoreBookingAction(id: string) {
                 const parsed = JSON.parse(noteData.notes);
                 if (parsed.courtId) courtId = parsed.courtId;
             }
-        } catch (e) {}
+        } catch (e) { }
 
         // Check if the slot is still available. Since court_id is in notes, we can't do a simple SQL overlap query on court_id for JSON natively without complex queries in this simple setup. 
         // Wait, the easiest way is to fetchBookingsAction for that day and use checkConflict logic locally.
@@ -2123,7 +2123,7 @@ export async function restoreBookingAction(id: string) {
                 try {
                     const parsed = JSON.parse(b.notes || "{}");
                     if (parsed.courtId) bCourt = parsed.courtId;
-                } catch (e) {}
+                } catch (e) { }
 
                 if (bCourt === courtId) {
                     const bStart = new Date(b.start_at).getTime();
@@ -2135,7 +2135,7 @@ export async function restoreBookingAction(id: string) {
             }
         }
 
-                const targetDbId = dbBooking.id;
+        const targetDbId = dbBooking.id;
 
         const walletDb = getCoreServiceDb();
         const { data: refund, error: refundLookupError } = await walletDb
@@ -2158,7 +2158,7 @@ export async function restoreBookingAction(id: string) {
             .from("bookings")
             .update({ status: "confirmed" })
             .eq("id", targetDbId);
-        
+
         if (updateErr) {
             throw new Error(`Database update error: ${updateErr.message}`);
         }
@@ -2229,7 +2229,7 @@ function resolveCourtId(row: any): string {
     try {
         const obj = typeof row.notes === "string" ? JSON.parse(row.notes) : (row.notes || {});
         fromNotes = obj.courtId || obj.court_id || "";
-    } catch {}
+    } catch { }
     return fromNotes || row.court_id || row.courtId || "badminton-1";
 }
 
