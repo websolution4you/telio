@@ -1837,7 +1837,7 @@ export async function fetchUserDashboardDataAction() {
             try { notesObj = typeof row.notes === "string" ? JSON.parse(row.notes) : (row.notes || {}); } catch (e) {}
             return {
                 id: row.id,
-                courtId: notesObj.courtId || "unknown",
+                courtId: row.court_id || notesObj.courtId || "unknown",
                 title: notesObj.notes || (row.status === "blocked" ? "Údržba" : "Rezervácia"),
                 customerName: row.customer_name || "Neznámy zákazník",
                 phone: row.customer_phone || undefined,
@@ -1846,7 +1846,11 @@ export async function fetchUserDashboardDataAction() {
                 status: row.status as "confirmed" | "blocked" | "cancelled",
                 source: (notesObj.source || "web") as any,
                 user_id: row.user_id,
-                isRescheduled: Boolean(notesObj.rescheduled)
+                isRescheduled: Boolean(notesObj.rescheduled),
+                priceEur: row.price_eur != null ? Number(row.price_eur) : (typeof notesObj.priceEur === "number" ? notesObj.priceEur : undefined),
+                multisportCardsCount: typeof notesObj.multisportCardsCount === "number" ? notesObj.multisportCardsCount : undefined,
+                recurringGroupId: typeof notesObj.recurringGroupId === "string" ? notesObj.recurringGroupId : undefined,
+                clientPlayerName: typeof notesObj.clientPlayerName === "string" ? notesObj.clientPlayerName : undefined,
             };
         });
 

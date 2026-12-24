@@ -1,22 +1,34 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Activity, ArrowDownLeft, ArrowLeft, ArrowUpRight, CalendarDays, Clock3, Coins, LayoutDashboard, Loader2, RefreshCw, Trash2, Trophy } from "lucide-react";
+import { Activity, ArrowDownLeft, ArrowLeft, ArrowUpRight, CalendarDays, ChevronRight, Clock3, Coins, LayoutDashboard, Loader2, RefreshCw, Trash2, Trophy } from "lucide-react";
 import { deleteBookingAction, fetchUserDashboardDataAction, restoreBookingAction } from "@/app/actions/bookings";
 import { createWalletCardPayAction, getWalletHistoryAction, reconcileWalletCheckoutAction } from "@/app/actions/wallet";
 
 import type { SessionPayload } from "@/lib/auth/bookingAuth";
+import { courts as mockCourts } from "@/lib/bookings/mockBookings";
+import { toOwnBookingCalendarItem } from "@/lib/bookings/publicAvailability";
+import { getBratislavaDateKey } from "@/lib/bookings/rolePolicy";
 import { useModalBackDismiss } from "@/lib/hooks/useModalBackDismiss";
+import { BookingDetailDialog, DeleteDialog, SeriesOverviewDialog, formatCourtDisplayName, type DetailCalendarItem } from "./NewBookingDialogs";
 import NewBookingsAdminDashboard from "./NewBookingsAdminDashboard";
 
 type BookingItem = {
   id: string;
   courtId: string;
+  title?: string;
+  customerName?: string;
+  phone?: string;
   start: string;
   end: string;
   status: "confirmed" | "blocked" | "cancelled";
   isRescheduled?: boolean;
+  priceEur?: number;
+  multisportCardsCount?: number;
+  recurringGroupId?: string;
+  clientPlayerName?: string;
 };
 
 type Stats = {
@@ -123,17 +135,48 @@ function StatCard({
   );
 }
 
-function BookingRow({ booking, future, now, cancellationDeadlineHours, onAction }: { booking: BookingItem; future: boolean; now: number; cancellationDeadlineHours: number; onAction: (value: PendingAction) => void }) {
+function BookingRow({
+  booking,
+  future,
+  now,
+  cancellationDeadlineHours,
+  onAction,
+  onOpenDetail,
+}: {
+  booking: BookingItem;
+  future: boolean;
+  now: number;
+  cancellationDeadlineHours: number;
+  onAction: (value: PendingAction) => void;
+  onOpenDetail?: (booking: BookingItem) => void;
+}) {
   const cancelled = booking.status === "cancelled";
   const isRescheduled = Boolean(booking.isRescheduled);
   const canCancel = future && !cancelled && !isRescheduled && new Date(booking.start).getTime() > now + cancellationDeadlineHours * 3_600_000;
+  const clickable = Boolean(future && onOpenDetail);
+
   return (
     <div
-      className={`flex items-center justify-between gap-3 rounded-2xl border p-3 sm:p-4 transition ${
+      role={clickable ? "button" : undefined}
+      tabIndex={clickable ? 0 : undefined}
+      onClick={clickable ? () => onOpenDetail?.(booking) : undefined}
+      onKeyDown={
+        clickable
+          ? (e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onOpenDetail?.(booking);
+              }
+            }
+          : undefined
+      }
+      className={`group flex items-center justify-between gap-3 rounded-2xl border p-3 sm:p-4 transition ${
+        clickable ? "cursor-pointer active:scale-[0.995]" : ""
+      } ${
         cancelled
           ? "border-red-100 bg-red-50/45"
           : future
-            ? "border-slate-200/90 bg-slate-50/70 hover:border-slate-300 hover:bg-white"
+            ? "border-slate-200/90 bg-slate-50/70 hover:border-emerald-300/90 hover:bg-white hover:shadow-xs"
             : "border-slate-200/70 bg-slate-50/50"
       }`}
     >
@@ -186,37 +229,73 @@ function BookingRow({ booking, future, now, cancellationDeadlineHours, onAction 
         </div>
       </div>
 
-      {(canCancel || (future && cancelled)) && (
-        <div className="shrink-0">
-          {canCancel && (
-            <button
-              onClick={() => onAction({ type: "delete", booking })}
-              className="grid h-9 w-9 cursor-pointer place-items-center rounded-xl border border-red-200/80 bg-white text-red-500 shadow-2xs transition hover:bg-red-50 active:scale-95"
-              title="Zrušiť rezerváciu"
-            >
-              <Trash2 className="h-4 w-4" />
-            </button>
-          )}
-          {future && cancelled && (
-            <button
-              onClick={() => onAction({ type: "restore", booking })}
-              className="grid h-9 w-9 cursor-pointer place-items-center rounded-xl border border-cyan-200/80 bg-white text-cyan-600 shadow-2xs transition hover:bg-cyan-50 active:scale-95"
-              title="Obnoviť rezerváciu"
-            >
-              <RefreshCw className="h-4 w-4" />
-            </button>
-          )}
-        </div>
-      )}
+      <div className="flex shrink-0 items-center gap-2">
+        {canCancel && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onAction({ type: "delete", booking });
+            }}
+            className="grid h-9 w-9 cursor-pointer place-items-center rounded-xl border border-red-200/80 bg-white text-red-500 shadow-2xs transition hover:bg-red-50 active:scale-95"
+            title="Zrušiť rezerváciu"
+          >
+            <Trash2 className="h-4 w-4" />
+          </button>
+        )}
+        {future && cancelled && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onAction({ type: "restore", booking });
+            }}
+            className="grid h-9 w-9 cursor-pointer place-items-center rounded-xl border border-cyan-200/80 bg-white text-cyan-600 shadow-2xs transition hover:bg-cyan-50 active:scale-95"
+            title="Obnoviť rezerváciu"
+          >
+            <RefreshCw className="h-4 w-4" />
+          </button>
+        )}
+        {clickable && (
+          <span className="grid h-8 w-8 place-items-center rounded-xl text-slate-400 transition group-hover:bg-slate-100 group-hover:text-slate-700">
+            <ChevronRight className="h-4 w-4" />
+          </span>
+        )}
+      </div>
     </div>
   );
 }
 
-function BookingSection({ title, empty, bookings, future = false, now, cancellationDeadlineHours, onAction }: { title: string; empty: string; bookings: BookingItem[]; future?: boolean; now: number; cancellationDeadlineHours: number; onAction: (value: PendingAction) => void }) {
+function BookingSection({
+  title,
+  empty,
+  bookings,
+  future = false,
+  now,
+  cancellationDeadlineHours,
+  onAction,
+  onOpenDetail,
+}: {
+  title: string;
+  empty: string;
+  bookings: BookingItem[];
+  future?: boolean;
+  now: number;
+  cancellationDeadlineHours: number;
+  onAction: (value: PendingAction) => void;
+  onOpenDetail?: (booking: BookingItem) => void;
+}) {
   return (
     <section className="rounded-2xl sm:rounded-3xl border border-slate-200/90 bg-white p-4 sm:p-6 shadow-[0_8px_28px_-10px_rgba(15,23,42,0.08)]">
       <div className="mb-4 flex items-center justify-between gap-3">
-        <h2 className="text-base sm:text-lg font-extrabold tracking-tight text-slate-900">{title}</h2>
+        <div>
+          <h2 className="text-base sm:text-lg font-extrabold tracking-tight text-slate-900">{title}</h2>
+          {future && bookings.length > 0 && (
+            <p className="mt-0.5 text-[11px] font-medium text-slate-400">
+              Kliknutím na termín otvoríte detail, presun alebo zrušenie
+            </p>
+          )}
+        </div>
         <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-600">
           {bookings.length}
         </span>
@@ -231,6 +310,7 @@ function BookingSection({ title, empty, bookings, future = false, now, cancellat
               now={now}
               cancellationDeadlineHours={cancellationDeadlineHours}
               onAction={onAction}
+              onOpenDetail={onOpenDetail}
             />
           ))}
         </div>
@@ -318,12 +398,16 @@ function AdminDashboardPage({ currentUser }: { currentUser: SessionPayload }) {
 }
 
 function UserDashboardPage({ currentUser }: { currentUser: SessionPayload }) {
+  const router = useRouter();
   const [bookings, setBookings] = useState<BookingItem[]>([]);
   const [stats, setStats] = useState<Stats>({});
   const [cancellationDeadlineHours, setCancellationDeadlineHours] = useState<number>(currentUser.role === "ntc_team" ? 0 : 24);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [pending, setPending] = useState<PendingAction>(null);
+  const [detail, setDetail] = useState<DetailCalendarItem | null>(null);
+  const [deletingDetail, setDeletingDetail] = useState<DetailCalendarItem | null>(null);
+  const [seriesOverviewGroupId, setSeriesOverviewGroupId] = useState<string | null>(null);
   useModalBackDismiss(Boolean(pending), () => setPending(null));
   const [now] = useState(() => Date.now());
 
@@ -367,26 +451,59 @@ function UserDashboardPage({ currentUser }: { currentUser: SessionPayload }) {
     await loadData();
   };
 
+  const toDetailItem = useCallback(
+    (b: BookingItem): DetailCalendarItem =>
+      toOwnBookingCalendarItem({
+        id: b.id,
+        courtId: b.courtId,
+        start: b.start,
+        end: b.end,
+        status: b.status,
+        title: b.title || "Rezervácia",
+        customerName: b.customerName || currentUser.name || "Hráč",
+        phone: b.phone || currentUser.phone || undefined,
+        priceEur: b.priceEur,
+        multisportCardsCount: b.multisportCardsCount,
+        isRescheduled: b.isRescheduled,
+        recurringGroupId: b.recurringGroupId,
+        clientPlayerName: b.clientPlayerName,
+      }),
+    [currentUser.name, currentUser.phone]
+  );
+
+  const confirmDeleteFromDialog = async (deleteEntireSeries = false, explicitTarget?: DetailCalendarItem | null) => {
+    const targetItem = explicitTarget || deletingDetail;
+    if (!targetItem) return;
+    setLoading(true);
+    const res = await deleteBookingAction(targetItem.booking.id, deleteEntireSeries);
+    setDeletingDetail(null);
+    setDetail(null);
+    if (!res.success) {
+      setError(res.error || "Rezerváciu sa nepodarilo zrušiť.");
+      setLoading(false);
+      return;
+    }
+    await loadData();
+  };
+
   return (
     <div className="min-h-screen bg-[#f4f7f5] text-slate-900" style={{ fontFamily: "var(--font-inter), sans-serif" }}>
       <NewBookingsHeader currentUser={currentUser} activeTab="stats" />
       <main className="mx-auto max-w-[1400px] px-3.5 py-5 sm:px-6 sm:py-7 lg:py-8 font-sans">
-        <div className="mb-5 sm:mb-7 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <span className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-slate-200/90 bg-white px-3 py-1 text-[10px] font-bold uppercase tracking-[0.13em] text-slate-600 shadow-2xs">
-              <LayoutDashboard className="h-3.5 w-3.5 text-slate-800" /> Moje rezervácie a štatistika
-            </span>
-            <h1 className="text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl lg:text-4xl">
-              Vitaj, {currentUser.name}
-            </h1>
-            <p className="mt-1 text-xs sm:text-sm text-slate-500">
-              Tvoje rezervácie a osobná športová štatistika.
-            </p>
-          </div>
-          <div className="flex items-center gap-2.5">
+        <div className="mb-5 sm:mb-7 flex flex-col items-center text-center">
+          <span className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-slate-200/90 bg-white px-3 py-1 text-[10px] font-bold uppercase tracking-[0.13em] text-slate-600 shadow-2xs">
+            <LayoutDashboard className="h-3.5 w-3.5 text-slate-800" /> Moje rezervácie a štatistika
+          </span>
+          <h1 className="text-2xl font-extrabold tracking-tight text-slate-950 sm:text-3xl lg:text-4xl">
+            Vitaj, {currentUser.name}
+          </h1>
+          <p className="mt-1 text-xs sm:text-sm text-slate-500">
+            Tvoje rezervácie a osobná športová štatistika.
+          </p>
+          <div className="mt-3.5 flex items-center justify-center">
             <Link
               href="/newbookings"
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-200/90 bg-white px-3.5 py-2 text-xs sm:text-sm font-bold text-slate-700 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50 self-start sm:self-auto cursor-pointer"
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-200/90 bg-white px-3.5 py-2 text-xs sm:text-sm font-bold text-slate-700 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50 cursor-pointer"
             >
               <ArrowLeft className="h-4 w-4" />
               Späť na kalendár
@@ -429,12 +546,104 @@ function UserDashboardPage({ currentUser }: { currentUser: SessionPayload }) {
               />
             </div>
             <div className="grid gap-4 sm:gap-6 lg:grid-cols-2">
-              <BookingSection title="Nadchádzajúce termíny" empty="Nemáš žiadne aktívne rezervácie." bookings={future} future now={now} cancellationDeadlineHours={cancellationDeadlineHours} onAction={setPending} />
-              <BookingSection title="História rezervácií" empty="Zatiaľ nemáš históriu rezervácií." bookings={past} now={now} cancellationDeadlineHours={cancellationDeadlineHours} onAction={setPending} />
+              <BookingSection
+                title="Nadchádzajúce termíny"
+                empty="Nemáš žiadne aktívne rezervácie."
+                bookings={future}
+                future
+                now={now}
+                cancellationDeadlineHours={cancellationDeadlineHours}
+                onAction={setPending}
+                onOpenDetail={(b) => setDetail(toDetailItem(b))}
+              />
+              <BookingSection
+                title="História rezervácií"
+                empty="Zatiaľ nemáš históriu rezervácií."
+                bookings={past}
+                now={now}
+                cancellationDeadlineHours={cancellationDeadlineHours}
+                onAction={setPending}
+              />
             </div>
           </div>
         )}
       </main>
+      {detail && (
+        <BookingDetailDialog
+          detailItem={detail}
+          accessMode="restricted"
+          court={mockCourts.find((c) => c.id === detail.booking.courtId)}
+          canManage={true}
+          canCancel={
+            currentUser.role === "admin" ||
+            new Date(detail.booking.start).getTime() - Date.now() > cancellationDeadlineHours * 3_600_000
+          }
+          cancellationDeadlineHours={cancellationDeadlineHours}
+          currentRole={currentUser.role}
+          onClose={() => setDetail(null)}
+          onDelete={(target) => {
+            setDeletingDetail(target || detail);
+            setDetail(null);
+          }}
+          onOpenSeriesOverview={(groupId) => setSeriesOverviewGroupId(groupId)}
+          onNavigateToDate={(targetDate) => {
+            const targetKey = getBratislavaDateKey(targetDate);
+            router.push(`/newbookings?date=${encodeURIComponent(targetKey)}`);
+          }}
+          onStartReschedule={(target) => {
+            const targetItem = target || detail;
+            try {
+              sessionStorage.setItem("ntc_pending_reschedule_booking", JSON.stringify(targetItem));
+            } catch (e) {
+              console.warn("Could not save pending reschedule booking:", e);
+            }
+            const targetKey = getBratislavaDateKey(new Date(targetItem.booking.start));
+            router.push(
+              `/newbookings?reschedule=${encodeURIComponent(targetItem.booking.id)}&date=${encodeURIComponent(targetKey)}`
+            );
+          }}
+        />
+      )}
+      {deletingDetail && (
+        <DeleteDialog
+          loading={loading}
+          error={error || undefined}
+          isSeries={Boolean(deletingDetail.booking.recurringGroupId)}
+          onCancel={() => {
+            setDeletingDetail(null);
+            setError("");
+          }}
+          onConfirm={(deleteSeries) => confirmDeleteFromDialog(deleteSeries, deletingDetail)}
+        />
+      )}
+      {seriesOverviewGroupId && (
+        <SeriesOverviewDialog
+          recurringGroupId={seriesOverviewGroupId}
+          courtName={detail ? formatCourtDisplayName(mockCourts.find((c) => c.id === detail.booking.courtId)) : undefined}
+          courts={mockCourts}
+          canManageSeries={true}
+          onClose={() => setSeriesOverviewGroupId(null)}
+          onSelectDate={(targetDate) => {
+            const targetKey = getBratislavaDateKey(targetDate);
+            router.push(`/newbookings?date=${encodeURIComponent(targetKey)}`);
+          }}
+          onCancelSingleBooking={async (bookingId) => {
+            const res = await deleteBookingAction(bookingId, false);
+            if (res.success) {
+              await loadData();
+            } else {
+              setError(res.error || "Termín sa nepodarilo uvoľniť.");
+            }
+          }}
+          onCancelEntireSeries={async (_groupId, selectedTargetItem) => {
+            const targetItem = selectedTargetItem || detail || null;
+            if (targetItem) {
+              await confirmDeleteFromDialog(true, targetItem);
+            }
+            setSeriesOverviewGroupId(null);
+          }}
+        />
+      )}
       {pending && <div className="fixed inset-0 z-[100] grid place-items-center p-4"><button className="absolute inset-0 bg-slate-950/40 backdrop-blur-sm" onClick={() => setPending(null)} aria-label="Zavrieť" /><div className="relative w-full max-w-sm rounded-3xl border border-white bg-white p-6 text-center shadow-2xl"><span className={`mx-auto mb-4 grid h-14 w-14 place-items-center rounded-2xl ${pending.type === "delete" ? "bg-red-50 text-red-600" : "bg-cyan-50 text-cyan-600"}`}>{pending.type === "delete" ? <Trash2 className="h-6 w-6" /> : <RefreshCw className="h-6 w-6" />}</span><h2 className="text-xl font-bold">{pending.type === "delete" ? "Zrušiť rezerváciu?" : "Obnoviť rezerváciu?"}</h2><p className="mt-2 text-sm text-slate-500">{formatDate(pending.booking.start)}, {formatTime(pending.booking.start)} – {formatTime(pending.booking.end)}</p><div className="mt-6 grid grid-cols-2 gap-3"><button onClick={() => setPending(null)} className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-bold">Späť</button><button onClick={confirm} disabled={loading} className={`rounded-xl px-4 py-3 text-sm font-bold text-white ${pending.type === "delete" ? "bg-red-600" : "bg-cyan-600"}`}>{loading ? <Loader2 className="mx-auto h-4 w-4 animate-spin" /> : "Potvrdiť"}</button></div></div></div>}
     </div>
   );

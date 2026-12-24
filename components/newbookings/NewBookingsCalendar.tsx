@@ -488,6 +488,84 @@ export default function NewBookingsCalendar({
     setRescheduleError("");
   });
   const [notice, setNotice] = useState("");
+  const handledUrlRescheduleRef = useRef(false);
+
+  // Prevzatie požiadavky na presun rezervácie (alebo skoku na dátum) zo sekcie Moje rezervácie a štatistika
+  useEffect(() => {
+    if (typeof window === "undefined" || handledUrlRescheduleRef.current) return;
+    const urlParams = new URLSearchParams(window.location.search);
+    const rescheduleId = urlParams.get("reschedule");
+    const targetDateParam = urlParams.get("date");
+    if (!rescheduleId && !targetDateParam) return;
+
+    handledUrlRescheduleRef.current = true;
+
+    if (targetDateParam && /^\d{4}-\d{2}-\d{2}$/.test(targetDateParam)) {
+      const parsedDate = new Date(`${targetDateParam}T00:00:00`);
+      if (!Number.isNaN(parsedDate.getTime())) {
+        setDate(parsedDate);
+      }
+    }
+
+    if (rescheduleId && currentUser) {
+      let candidate: DetailCalendarItem | null =
+        items.find(
+          (item): item is DetailCalendarItem =>
+            (item.kind === "own-booking" || item.kind === "staff-booking") &&
+            item.booking.id === rescheduleId
+        ) ?? null;
+
+      try {
+        const raw = sessionStorage.getItem("ntc_pending_reschedule_booking");
+        if (raw) {
+          sessionStorage.removeItem("ntc_pending_reschedule_booking");
+          const parsed = JSON.parse(raw) as DetailCalendarItem;
+          if (
+            parsed &&
+            (parsed.kind === "own-booking" || parsed.kind === "staff-booking") &&
+            parsed.booking &&
+            parsed.booking.id === rescheduleId &&
+            parsed.booking.status !== "cancelled"
+          ) {
+            if (!candidate) {
+              candidate = parsed;
+            }
+          }
+        }
+      } catch (e) {
+        console.warn("Could not parse pending reschedule booking:", e);
+      }
+
+      if (candidate) {
+        const origCourt = courts.find((c) => c.id === candidate!.booking.courtId);
+        if (origCourt) {
+          setSport(origCourt.sport);
+        }
+
+        const startDt = new Date(candidate.booking.start);
+        if (!Number.isNaN(startDt.getTime())) {
+          const bDate = new Date(startDt);
+          bDate.setHours(0, 0, 0, 0);
+          setDate(bDate);
+        }
+
+        const confirmedCandidate = candidate;
+        setItems((prev) => {
+          const exists = prev.some(
+            (i) =>
+              (i.kind === "own-booking" || i.kind === "staff-booking") &&
+              i.booking.id === confirmedCandidate.booking.id
+          );
+          return exists ? prev : [...prev, confirmedCandidate];
+        });
+
+        setReschedulingBooking(confirmedCandidate);
+        setNotice("Vyberte nový voľný termín v kalendári s rovnakou cenou a dĺžkou.");
+      }
+    }
+
+    window.history.replaceState(window.history.state, document.title, window.location.pathname);
+  }, [currentUser, courts, items]);
   const [title, setTitle] = useState("");
   const [phone, setPhone] = useState("");
   const [categories, setCategories] = useState<AdminReservationCategory[]>(
