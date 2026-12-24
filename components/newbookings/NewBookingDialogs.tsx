@@ -142,7 +142,7 @@ type CreateDialogProps = {
   error?: string;
   loading: boolean;
   walletBalance?: number | null;
-  onTopUp?: (amountEur: number, provider: "stripe" | "cardpay") => Promise<void>;
+  onTopUp?: (amountEur: number, provider: "stripe" | "cardpay", options?: { autoBook?: boolean }) => Promise<void>;
   topUpLoading?: number | null;
   onDuration: (value: number) => void;
   onTitle: (value: string) => void;
@@ -235,6 +235,13 @@ export function CreateBookingDialog(props: CreateDialogProps) {
   const [showCustomTopUp, setShowCustomTopUp] = useState(false);
   const [customTopUpInput, setCustomTopUpInput] = useState("");
   const [customTopUpError, setCustomTopUpError] = useState<string | null>(null);
+  const [clickedTopUpKey, setClickedTopUpKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (props.topUpLoading === null) {
+      setClickedTopUpKey(null);
+    }
+  }, [props.topUpLoading]);
 
   const availableCategories = useMemo(() => {
     return props.categories && props.categories.length > 0
@@ -759,13 +766,13 @@ export function CreateBookingDialog(props: CreateDialogProps) {
           <button
             type="submit"
             disabled={props.loading || isInsufficientCredit}
-            className={`mt-2 w-full rounded-xl px-4 py-3 text-xs font-bold text-white transition sm:px-5 sm:py-3.5 sm:text-sm shadow-xs ${isInsufficientCredit
-                ? "bg-slate-300 text-slate-600 cursor-not-allowed"
+            className={`mt-2 w-full rounded-xl px-4 py-3 text-xs font-bold transition sm:px-5 sm:py-3.5 sm:text-sm ${isInsufficientCredit
+                ? "border border-red-200 bg-red-50/90 text-red-700 cursor-not-allowed"
                 : props.isRecurring
-                  ? "bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
+                  ? "bg-indigo-600 text-white shadow-xs hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
                   : props.isAdmin || props.isNtcTeam
-                    ? "bg-slate-950 hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
-                    : "bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
+                    ? "bg-slate-950 text-white shadow-xs hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+                    : "bg-emerald-600 text-white shadow-xs hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
               }`}
           >
             {props.loading
@@ -790,56 +797,73 @@ export function CreateBookingDialog(props: CreateDialogProps) {
                 <div className="min-w-0 text-xs">
                   <h4 className="font-bold text-slate-900 leading-tight">Nedostatočný zostatok v peňaženke</h4>
                   <div className="text-[11px] text-slate-500 mt-0.5">
-                    Aktuálny kredit: <b className="text-slate-900">{(props.walletBalance ?? 0).toFixed(2)} €</b> · Chýba: <b className="text-slate-900">{missingEur.toFixed(2)} €</b>
+                    Aktuálny kredit: <b className="text-slate-900">{(props.walletBalance ?? 0).toFixed(2)} €</b> ·{" "}
+                    <span className="text-red-600 font-medium">
+                      Chýba: <b className="font-bold">{missingEur.toFixed(2)} €</b>
+                    </span>
                   </div>
                 </div>
               </div>
 
-              <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                <button
-                  type="button"
-                  disabled={props.topUpLoading !== null}
-                  onClick={() => props.onTopUp!(missingEur, "cardpay")}
-                  className="flex flex-1 min-w-[120px] items-center justify-center gap-1.5 rounded-xl bg-slate-950 px-3 py-2 text-xs font-bold text-white shadow-2xs transition hover:bg-slate-800 active:scale-95 disabled:opacity-50 cursor-pointer"
-                  title={`Dobiť presne ${missingEur.toFixed(2)} € na pokrytie tejto rezervácie`}
-                >
-                  {props.topUpLoading === missingEur ? (
-                    <>
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      <span>Presmerovávam...</span>
-                    </>
-                  ) : (
-                    <>
-                      <CreditCard className="h-3.5 w-3.5" />
-                      <span>Dobiť {missingEur.toFixed(2)} €</span>
-                    </>
-                  )}
-                </button>
+              {/* Hlavná predvolená akcia: dobiť presnú chýbajúcu sumu a automaticky vykonať rezerváciu */}
+              <button
+                type="button"
+                disabled={props.topUpLoading !== null}
+                onClick={() => {
+                  setClickedTopUpKey("auto_book");
+                  void props.onTopUp!(missingEur, "cardpay", { autoBook: true });
+                }}
+                className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl bg-slate-950 px-3.5 py-2.5 text-xs font-bold text-white shadow-2xs transition hover:bg-slate-800 active:scale-[0.99] disabled:opacity-50 cursor-pointer"
+                title={`Dobiť presne ${missingEur.toFixed(2)} € a po úhrade automaticky rezervovať tento termín`}
+              >
+                {props.topUpLoading !== null && clickedTopUpKey === "auto_book" ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    <span>Presmerovávam na platbu...</span>
+                  </>
+                ) : (
+                  <>
+                    <CreditCard className="h-3.5 w-3.5" />
+                    <span>Dobiť {missingEur.toFixed(2)} € a rezervovať</span>
+                  </>
+                )}
+              </button>
 
-                {[10, 20, 50]
-                  .filter((amount) => Math.abs(amount - missingEur) > 0.01)
-                  .map((amount) => (
+              {/* Ostatné možnosti: iba dobitie kreditu s návratom na kalendár */}
+              <div className="mt-2 grid grid-cols-4 gap-1.5">
+                {[10, 20, 50].map((amount) => {
+                  const key = `only_${amount}`;
+                  return (
                     <button
                       key={amount}
                       type="button"
                       disabled={props.topUpLoading !== null}
-                      onClick={() => props.onTopUp!(amount, "cardpay")}
-                      className="flex items-center justify-center rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-bold text-slate-800 shadow-2xs transition hover:bg-slate-100 active:scale-95 disabled:opacity-50 cursor-pointer shrink-0"
-                      title={`Dobiť ${amount} € cez CardPay`}
+                      onClick={() => {
+                        setClickedTopUpKey(key);
+                        void props.onTopUp!(amount, "cardpay", { autoBook: false });
+                      }}
+                      className="flex items-center justify-center rounded-xl border border-slate-200 bg-white px-2 py-2 text-xs font-bold text-slate-800 shadow-2xs transition hover:bg-slate-100 active:scale-95 disabled:opacity-50 cursor-pointer"
+                      title={`Iba dobiť kredit o ${amount} €`}
                     >
-                      {props.topUpLoading === amount ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin mx-1" />
+                      {props.topUpLoading !== null && clickedTopUpKey === key ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
                       ) : (
                         `+${amount} €`
                       )}
                     </button>
-                  ))}
+                  );
+                })}
 
                 <button
                   type="button"
+                  disabled={props.topUpLoading !== null}
                   onClick={() => setShowCustomTopUp((v) => !v)}
-                  className="flex items-center justify-center rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-100 active:scale-95 cursor-pointer shrink-0"
-                  title="Zadať vlastnú sumu na dobitie"
+                  className={`flex items-center justify-center rounded-xl border px-2 py-2 text-[11px] sm:text-xs font-semibold shadow-2xs transition active:scale-95 cursor-pointer ${
+                    showCustomTopUp
+                      ? "border-slate-400 bg-slate-200/70 text-slate-900"
+                      : "border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
+                  }`}
+                  title="Zadať vlastnú sumu na dobitie kreditu"
                 >
                   Iná suma...
                 </button>
@@ -848,7 +872,7 @@ export function CreateBookingDialog(props: CreateDialogProps) {
               {showCustomTopUp && (
                 <div className="mt-2.5 pt-2.5 border-t border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <span className="text-[11px] font-semibold text-slate-700">
-                    Vlastná suma na dobitie (min. 0,50 €):
+                    Iba dobiť vlastnú sumu (min. 0,50 €):
                   </span>
                   <div className="flex items-center gap-1.5">
                     <div className="relative w-28">
@@ -871,7 +895,8 @@ export function CreateBookingDialog(props: CreateDialogProps) {
                               setCustomTopUpError("Min. 0,50 €");
                               return;
                             }
-                            props.onTopUp!(Math.round(parsed * 100) / 100, "cardpay");
+                            setClickedTopUpKey("custom");
+                            void props.onTopUp!(Math.round(parsed * 100) / 100, "cardpay", { autoBook: false });
                           }
                         }}
                         className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 pr-6 text-xs font-bold text-slate-900 outline-none focus:border-slate-900"
@@ -889,11 +914,16 @@ export function CreateBookingDialog(props: CreateDialogProps) {
                           setCustomTopUpError("Min. 0,50 €");
                           return;
                         }
-                        props.onTopUp!(Math.round(parsed * 100) / 100, "cardpay");
+                        setClickedTopUpKey("custom");
+                        void props.onTopUp!(Math.round(parsed * 100) / 100, "cardpay", { autoBook: false });
                       }}
                       className="rounded-xl bg-slate-950 px-3 py-1.5 text-xs font-bold text-white shadow-2xs transition hover:bg-slate-800 active:scale-95 disabled:opacity-50 cursor-pointer"
                     >
-                      Dobiť
+                      {props.topUpLoading !== null && clickedTopUpKey === "custom" ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        "Dobiť"
+                      )}
                     </button>
                   </div>
                 </div>
