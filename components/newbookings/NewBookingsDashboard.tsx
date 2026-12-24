@@ -152,7 +152,7 @@ function BookingRow({
         cancelled
           ? "border-red-100 bg-red-50/45"
           : future
-            ? "border-slate-200/90 bg-slate-50/70 hover:border-emerald-300/90 hover:bg-white hover:shadow-xs"
+            ? "border-slate-200/90 bg-slate-50/70 hover:border-slate-300 hover:bg-white hover:shadow-xs"
             : "border-slate-200/70 bg-slate-50/50"
       }`}
     >
@@ -162,7 +162,7 @@ function BookingRow({
             cancelled
               ? "border-red-200/80 bg-white text-red-500"
               : future
-                ? "border-emerald-200/90 bg-emerald-50/80 text-emerald-900"
+                ? "border-slate-200/90 bg-slate-100 text-slate-700"
                 : "border-slate-200/90 bg-white text-slate-700"
           }`}
         >

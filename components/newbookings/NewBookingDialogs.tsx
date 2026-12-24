@@ -274,7 +274,7 @@ export function CreateBookingDialog(props: CreateDialogProps) {
   return (
     <div className="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-4">
       <button aria-label="Zavrieť" className="absolute inset-0 bg-slate-950/40 backdrop-blur-sm" onClick={props.onClose} />
-      <div className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl sm:p-8">
+      <div className="relative max-h-[92vh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-3xl border border-slate-200 bg-white p-4 shadow-2xl sm:p-7">
         <DialogHeader
           title={props.isAdmin ? "Administrátorská rezervácia" : "Nová rezervácia"}
           subtitle={props.isAdmin ? "Výber dôvodu rezervácie kurtu a voliteľná poznámka." : "Skontrolujte vybraný termín a potvrďte rezerváciu."}
@@ -282,7 +282,7 @@ export function CreateBookingDialog(props: CreateDialogProps) {
         />
 
         {isInsufficientCredit && props.onTopUp ? (
-          <div className="mb-4 rounded-2xl border border-amber-300 bg-amber-50/80 p-3 sm:p-3.5 shadow-2xs animate-in fade-in zoom-in-95 duration-150">
+          <div className="mb-3 sm:mb-4 rounded-2xl border border-amber-300 bg-amber-50/80 p-2.5 sm:p-3.5 shadow-2xs animate-in fade-in zoom-in-95 duration-150">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
@@ -754,15 +754,20 @@ export function CreateBookingDialog(props: CreateDialogProps) {
             </div>
           )}
 
-          {/* Informácia o športovisku (umiestnená pod opakovanou rezerváciou) */}
-          <div className="grid grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-slate-50 p-3 text-xs sm:p-3.5 sm:text-sm">
-            <Info label="Športovisko" value={formatCourtDisplayName(props.court)} />
-            <Info label="Dátum" value={new Intl.DateTimeFormat("sk-SK", { day: "numeric", month: "long", year: "numeric" }).format(props.date)} />
-            <Info label="Začiatok" value={`${String(props.hour).padStart(2, "0")}:00`} />
-            <Info label="Koniec" value={formatEndTime(props.duration)} />
+          {/* Kompaktné zhrnutie rezervácie bez zbytočných popiskov */}
+          <div className="flex flex-col gap-1.5 rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs sm:px-3.5 sm:py-3 sm:text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 font-bold text-slate-900">
+              <span>{formatCourtDisplayName(props.court)}</span>
+              <span className="text-slate-600 font-semibold">
+                {new Intl.DateTimeFormat("sk-SK", { day: "numeric", month: "long", year: "numeric" }).format(props.date)}
+                {" · "}
+                <span className="font-bold text-slate-900">
+                  {String(props.hour).padStart(2, "0")}:00 – {formatEndTime(props.duration)}
+                </span>
+              </span>
+            </div>
             {!props.isNtcTeam && (
-              <div className="col-span-2 flex items-baseline gap-2 flex-wrap pt-0.5">
-                <span className="font-semibold text-slate-600">{props.isAdmin ? "Platba / Kredit:" : "Cena rezervácie:"}</span>
+              <div className="flex items-baseline justify-between gap-2 flex-wrap border-t border-slate-200/75 pt-1.5">
                 <div className="flex items-baseline gap-1.5 flex-wrap">
                   {props.isAdmin ? (
                     <span className="rounded-md border border-emerald-300 bg-emerald-100/90 px-2.5 py-0.5 text-xs font-bold text-emerald-900 shadow-2xs">
