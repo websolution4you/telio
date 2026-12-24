@@ -1,17 +1,17 @@
 "use client";
 
 import { useMemo, useState, useEffect } from "react";
-import { 
-  Calendar, 
-  Clock, 
-  Plus, 
-  Trash2, 
-  ChevronLeft, 
-  ChevronRight, 
-  User, 
-  Activity, 
-  MessageSquare, 
-  X, 
+import {
+  Calendar,
+  Clock,
+  Plus,
+  Trash2,
+  ChevronLeft,
+  ChevronRight,
+  User,
+  Activity,
+  MessageSquare,
+  X,
   Phone,
   Sparkles,
   Info,
@@ -170,14 +170,14 @@ export default function BookingCalendar({ courts, initialItems, initialAccessMod
   const [selectedSport, setSelectedSport] = useState<SportType>("badminton");
   const [baseDate, setBaseDate] = useState(() => new Date());
   const viewDaysCount = 1;
-  
+
   // Interactive Local state for items (CalendarItem[])
   const [localItems, setLocalItems] = useState<CalendarItem[]>(() => initialItems);
 
   const [accessMode, setAccessMode] = useState<CalendarAccessMode | null>(() => initialAccessMode ?? null);
   const [reloadTrigger, setReloadTrigger] = useState(0);
   const [isCompact, setIsCompact] = useState(false);
-  
+
   // Modal / Drawer state for creation
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedSlot, setSelectedSlot] = useState<{
@@ -417,7 +417,7 @@ export default function BookingCalendar({ courts, initialItems, initialAccessMod
   const timeSlots = useMemo(() => {
     const slots: { hour: number; minute: number; label: string }[] = [];
     const { startHour, endHour } = openingHours;
-    
+
     for (let h = startHour; h < endHour; h++) {
       slots.push({
         hour: h,
@@ -452,7 +452,7 @@ export default function BookingCalendar({ courts, initialItems, initialAccessMod
 
     const slotTime = new Date(date);
     slotTime.setHours(slot.hour, slot.minute, 0, 0);
-    
+
     if (slotTime < new Date()) {
       setConfirmModal({ isOpen: true, isError: true, message: "Nemožno vytvoriť rezerváciu v minulosti." });
       return;
@@ -462,7 +462,7 @@ export default function BookingCalendar({ courts, initialItems, initialAccessMod
       setConfirmModal({ isOpen: true, isError: true, message: "Rezerváciu je možné vytvoriť maximálne 14 dní vopred." });
       return;
     }
-    
+
     setSelectedSlot({
       courtId,
       date,
@@ -481,7 +481,7 @@ export default function BookingCalendar({ courts, initialItems, initialAccessMod
   const checkConflict = (courtId: string, startIso: string, endIso: string, excludeId?: string) => {
     const targetStart = new Date(startIso).getTime();
     const targetEnd = new Date(endIso).getTime();
-    
+
     return localItems.some((item) => {
       if (item.kind === "public-occupied") {
         if (item.courtId !== courtId) return false;
@@ -580,12 +580,12 @@ export default function BookingCalendar({ courts, initialItems, initialAccessMod
   const executeDeleteBooking = async () => {
     const id = confirmModal.bookingId;
     if (!id) return;
-    
+
     setConfirmModal(prev => ({ ...prev, isOpen: false }));
     setIsLoading(true);
     const res = await deleteBookingAction(id);
     setIsLoading(false);
-    
+
     if (res.success) {
       setLocalItems((prev) => prev.filter((item) => item.kind === "public-occupied" || item.booking.id !== id));
     } else {
@@ -593,40 +593,40 @@ export default function BookingCalendar({ courts, initialItems, initialAccessMod
     }
   };
 
-const getSlovakiaTimeParts = (dateInput: string | Date) => {
-  const date = new Date(dateInput);
-  try {
-    const formatter = new Intl.DateTimeFormat("en-US", {
-      timeZone: "Europe/Bratislava",
-      year: "numeric",
-      month: "numeric",
-      day: "numeric",
-      hour: "numeric",
-      minute: "numeric",
-      hour12: false
-    });
-    const parts = formatter.formatToParts(date);
-    const getValue = (type: Intl.DateTimeFormatPartTypes) => {
-      const part = parts.find(p => p.type === type);
-      return part ? parseInt(part.value, 10) : 0;
-    };
-    return {
-      year: getValue("year"),
-      month: getValue("month"),
-      day: getValue("day"),
-      hour: getValue("hour"),
-      minute: getValue("minute")
-    };
-  } catch (e) {
-    return {
-      year: date.getFullYear(),
-      month: date.getMonth() + 1,
-      day: date.getDate(),
-      hour: date.getHours(),
-      minute: date.getMinutes()
-    };
-  }
-};
+  const getSlovakiaTimeParts = (dateInput: string | Date) => {
+    const date = new Date(dateInput);
+    try {
+      const formatter = new Intl.DateTimeFormat("en-US", {
+        timeZone: "Europe/Bratislava",
+        year: "numeric",
+        month: "numeric",
+        day: "numeric",
+        hour: "numeric",
+        minute: "numeric",
+        hour12: false
+      });
+      const parts = formatter.formatToParts(date);
+      const getValue = (type: Intl.DateTimeFormatPartTypes) => {
+        const part = parts.find(p => p.type === type);
+        return part ? parseInt(part.value, 10) : 0;
+      };
+      return {
+        year: getValue("year"),
+        month: getValue("month"),
+        day: getValue("day"),
+        hour: getValue("hour"),
+        minute: getValue("minute")
+      };
+    } catch (e) {
+      return {
+        year: date.getFullYear(),
+        month: date.getMonth() + 1,
+        day: date.getDate(),
+        hour: date.getHours(),
+        minute: date.getMinutes()
+      };
+    }
+  };
 
   // Get position style for booking on the horizontal timeline
   const getBookingStyle = (item: { start: string; end: string }, dateStr: string) => {
@@ -635,7 +635,7 @@ const getSlovakiaTimeParts = (dateInput: string | Date) => {
     const end = new Date(item.end);
 
     const totalMinutes = (openingHours.endHour - openingHours.startHour) * 60;
-    
+
     // Calculate start offset in minutes from openingHours.startHour using Slovakia timezone
     const startMinutes = (startParts.hour - openingHours.startHour) * 60 + startParts.minute;
     const durationMinutes = (end.getTime() - start.getTime()) / 60000;
@@ -683,7 +683,7 @@ const getSlovakiaTimeParts = (dateInput: string | Date) => {
         label: "Údržba"
       };
     }
-    
+
     switch (booking.source) {
       case "voice-assistant":
         return {
@@ -730,7 +730,7 @@ const getSlovakiaTimeParts = (dateInput: string | Date) => {
     let wheelTimeout: ReturnType<typeof setTimeout>;
 
     node.addEventListener('wheel', (e) => {
-      if (e.ctrlKey) return; 
+      if (e.ctrlKey) return;
 
       if (!isAxisDetermined) {
         if (Math.abs(e.deltaX) === 0 && Math.abs(e.deltaY) === 0) return;
@@ -805,7 +805,7 @@ const getSlovakiaTimeParts = (dateInput: string | Date) => {
 
   return (
     <section className="relative w-full flex flex-col items-center px-2 md:px-8" style={{ maxWidth: "84rem", width: "100%", margin: "1rem auto 0", paddingBottom: "6rem" }}>
-      
+
       {/* Small stats info bar */}
       {false && (
         <div className="w-full flex flex-wrap justify-center items-center gap-6 text-xs font-bold text-slate-400 mb-8">
@@ -846,7 +846,7 @@ const getSlovakiaTimeParts = (dateInput: string | Date) => {
 
       {/* Main Container */}
       <div className="w-full flex flex-col space-y-4 md:space-y-6">
-        
+
         {/* NTC-style Sport tabs selection */}
         <div className="ntc-sport-tabs-container">
           {(["badminton", "squash", "tennis", "tennis-clay"] as const).map((sport) => (
@@ -862,7 +862,7 @@ const getSlovakiaTimeParts = (dateInput: string | Date) => {
 
         {/* Toolbar Header (NTC Style layout) */}
         <div className="flex flex-col md:flex-row items-center justify-between gap-4 rounded-3xl border px-4 md:px-8 py-4 mb-4 md:mb-8 min-h-[90px]" style={{ background: "rgba(12,12,20,0.72)", borderColor: "var(--border)" }}>
-          
+
           {/* Left: Today's fixed date button */}
           <div className="flex items-center gap-3 flex-shrink-0 flex-wrap">
             <button
@@ -893,7 +893,7 @@ const getSlovakiaTimeParts = (dateInput: string | Date) => {
               <h2 className="text-white font-extrabold text-base tracking-wide text-center select-none cursor-pointer hover:text-cyan-400 transition-colors">
                 {formattedDate}
               </h2>
-              <input 
+              <input
                 type="date"
                 value={getLocalDateString(baseDate)}
                 min={todayStr}
@@ -916,11 +916,10 @@ const getSlovakiaTimeParts = (dateInput: string | Date) => {
             <button
               onClick={() => adjustDate(1)}
               disabled={getLocalDateString(baseDate) >= viewMaxDateStr}
-              className={`p-3 rounded-xl border transition-colors flex-shrink-0 ${
-                getLocalDateString(baseDate) >= viewMaxDateStr
-                  ? "border-white/5 text-slate-600 cursor-not-allowed opacity-40"
-                  : "border-white/10 hover:bg-white/5 text-white cursor-pointer hover:border-cyan-500/40"
-              }`}
+              className={`p-3 rounded-xl border transition-colors flex-shrink-0 ${getLocalDateString(baseDate) >= viewMaxDateStr
+                ? "border-white/5 text-slate-600 cursor-not-allowed opacity-40"
+                : "border-white/10 hover:bg-white/5 text-white cursor-pointer hover:border-cyan-500/40"
+                }`}
               title="Nasledujúci deň"
             >
               <ChevronRight className="h-4 w-4" />
@@ -945,7 +944,7 @@ const getSlovakiaTimeParts = (dateInput: string | Date) => {
           {visibleDates.map((date) => {
             const dateString = getLocalDateString(date);
             const isToday = getLocalDateString(new Date()) === dateString;
-            
+
             // Filter items for this date and sport
             const dateItems = localItems.filter((item) => {
               const startStr = item.kind === "public-occupied" ? item.start : item.booking.start;
@@ -957,37 +956,37 @@ const getSlovakiaTimeParts = (dateInput: string | Date) => {
             });
 
             return (
-              <div 
+              <div
                 key={dateString}
                 className="rounded-3xl border overflow-hidden relative transition-all backdrop-blur-2xl"
-                style={{ 
-                  background: isToday ? "rgba(22, 30, 46, 0.65)" : "rgba(24, 24, 32, 0.65)", 
+                style={{
+                  background: isToday ? "rgba(22, 30, 46, 0.65)" : "rgba(24, 24, 32, 0.65)",
                   borderColor: isToday ? "rgba(0, 255, 209, 0.3)" : "rgba(255, 255, 255, 0.12)",
                   boxShadow: isToday ? "0 0 50px rgba(0, 255, 209, 0.08), 0 25px 50px -12px rgba(0,0,0,0.5)" : "0 25px 50px -12px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255,255,255,0.02) inset"
                 }}
               >
-                
+
                 {/* Removed redundant Day Header as date is prominently shown in the toolbar */}
 
                 {/* Grid Layout Container */}
-                <div 
+                <div
                   ref={scrollContainerRef}
-                  className="overflow-auto w-full custom-scrollbar" 
+                  className="overflow-auto w-full custom-scrollbar"
                   style={{ maxHeight: "65vh" }}
                 >
                   {/* Timeline table */}
                   <div className="relative" style={{ minWidth: isCompact ? "auto" : "900px" }}>
-                    
+
                     {/* Current Time Indicator (Global) */}
                     {isToday && (() => {
                       const now = new Date();
                       const totalMinutes = (openingHours.endHour - openingHours.startHour) * 60;
                       const startMinutes = (now.getHours() - openingHours.startHour) * 60 + now.getMinutes();
                       const nowPercent = (startMinutes / totalMinutes) * 100;
-                      
+
                       if (nowPercent >= 0 && nowPercent <= 100) {
                         return (
-                          <div 
+                          <div
                             className="absolute top-0 bottom-0 pointer-events-none z-[35]"
                             style={{ left: `calc(100px + (100% - 100px) * ${nowPercent / 100})` }}
                           >
@@ -1000,9 +999,9 @@ const getSlovakiaTimeParts = (dateInput: string | Date) => {
                       }
                       return null;
                     })()}
-                    
+
                     {/* Time Column Headers */}
-                    <div 
+                    <div
                       className="grid border-b border-white/5 text-2xs font-extrabold tracking-wider text-slate-400 sticky top-0 z-40 shadow-xl"
                       style={{ gridTemplateColumns: `${isCompact ? "60px" : "100px"} 1fr`, background: "rgba(12, 12, 20, 0.98)" }}
                     >
@@ -1010,12 +1009,12 @@ const getSlovakiaTimeParts = (dateInput: string | Date) => {
                       <div className="sticky left-0 z-50 p-2 md:p-3 border-r border-white/5 text-center flex items-center justify-center font-bold text-slate-500 text-[10px] md:text-xs" style={{ background: "rgba(12, 12, 20, 0.98)" }}>
                         {selectedSport === "tennis-clay" ? "Dvorec" : "Kurt"}
                       </div>
-                      
+
                       {/* Hour markings */}
                       <div className="grid w-full h-10" style={{ gridTemplateColumns: `repeat(${totalSlotsCount}, 1fr)` }}>
                         {timeSlots.slice(0, totalSlotsCount).map((slot, idx) => {
                           return (
-                            <div 
+                            <div
                               key={idx}
                               className="h-full border-r border-white/10 flex items-center justify-center text-slate-300 font-mono text-[10px] select-none"
                             >
@@ -1033,7 +1032,7 @@ const getSlovakiaTimeParts = (dateInput: string | Date) => {
                         const courtItems = dateItems.filter((item) => (item.kind === "public-occupied" ? item.courtId : item.booking.courtId) === court.id);
 
                         return (
-                          <div 
+                          <div
                             key={court.id}
                             className="grid hover:bg-white/[0.01] transition-colors relative"
                             style={{ gridTemplateColumns: `${isCompact ? "60px" : "100px"} 1fr` }}
@@ -1046,12 +1045,12 @@ const getSlovakiaTimeParts = (dateInput: string | Date) => {
 
                             {/* Timeline Cells and bookings overlay */}
                             <div className={`relative ${isCompact ? "h-12" : "h-20"} w-full flex items-center group/row`}>
-                              
+
                               {/* Background slot grid lines & click areas */}
                               <div className="absolute inset-0 grid w-full h-full" style={{ gridTemplateColumns: `repeat(${totalSlotsCount}, 1fr)` }}>
                                 {Array.from({ length: totalSlotsCount }).map((_, slotIdx) => {
                                   const targetSlot = timeSlots[slotIdx];
-                                  
+
                                   // Check block/maintenance times
                                   const blockStatus = (() => {
                                     if (selectedSport === "tennis-clay") {
@@ -1180,7 +1179,7 @@ const getSlovakiaTimeParts = (dateInput: string | Date) => {
                                     const booking = item.booking;
                                     const style = getBookingStyle(booking, dateString);
                                     const meta = getBookingColor(item);
-                                    
+
                                     const startParts = getSlovakiaTimeParts(booking.start);
                                     const endParts = getSlovakiaTimeParts(booking.end);
                                     const startTimeStr = `${String(startParts.hour).padStart(2, "0")}:${String(startParts.minute).padStart(2, "0")}`;
@@ -1197,14 +1196,14 @@ const getSlovakiaTimeParts = (dateInput: string | Date) => {
                                     let finalBorder = meta.border;
 
                                     if (isCompact) {
-                                        if (meta.border.includes('yellow')) { finalBg = 'rgba(234, 179, 8, 0.85)'; finalTextColor = 'text-white drop-shadow-md'; }
-                                        else if (meta.border.includes('amber')) { finalBg = 'rgba(245, 158, 11, 0.85)'; finalTextColor = 'text-white drop-shadow-md'; }
-                                        else if (meta.border.includes('cyan')) { finalBg = 'rgba(6, 182, 212, 0.85)'; finalTextColor = 'text-white drop-shadow-md'; }
-                                        else if (meta.border.includes('purple')) { finalBg = 'rgba(167, 139, 250, 0.85)'; finalTextColor = 'text-white drop-shadow-md'; }
-                                        else if (meta.border.includes('red')) { finalBg = 'rgba(239, 68, 68, 0.85)'; finalTextColor = 'text-white drop-shadow-md'; }
-                                        else if (meta.border.includes('green')) { finalBg = 'rgba(34, 197, 94, 0.85)'; finalTextColor = 'text-white drop-shadow-md'; }
-                                        
-                                        finalBorder = finalBorder.replace('border-l-4', '');
+                                      if (meta.border.includes('yellow')) { finalBg = 'rgba(234, 179, 8, 0.85)'; finalTextColor = 'text-white drop-shadow-md'; }
+                                      else if (meta.border.includes('amber')) { finalBg = 'rgba(245, 158, 11, 0.85)'; finalTextColor = 'text-white drop-shadow-md'; }
+                                      else if (meta.border.includes('cyan')) { finalBg = 'rgba(6, 182, 212, 0.85)'; finalTextColor = 'text-white drop-shadow-md'; }
+                                      else if (meta.border.includes('purple')) { finalBg = 'rgba(167, 139, 250, 0.85)'; finalTextColor = 'text-white drop-shadow-md'; }
+                                      else if (meta.border.includes('red')) { finalBg = 'rgba(239, 68, 68, 0.85)'; finalTextColor = 'text-white drop-shadow-md'; }
+                                      else if (meta.border.includes('green')) { finalBg = 'rgba(34, 197, 94, 0.85)'; finalTextColor = 'text-white drop-shadow-md'; }
+
+                                      finalBorder = finalBorder.replace('border-l-4', '');
                                     }
 
                                     return (
@@ -1271,25 +1270,25 @@ const getSlovakiaTimeParts = (dateInput: string | Date) => {
       {isModalOpen && selectedSlot && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           {/* Backdrop */}
-          <div 
+          <div
             className="absolute inset-0 bg-slate-950/60 backdrop-blur-xl"
             onClick={() => setIsModalOpen(false)}
           />
 
           {/* Modal Content */}
-          <div 
+          <div
             className="relative w-full max-w-md rounded-3xl border border-white/10 overflow-hidden shadow-[0_0_50px_rgba(0,0,0,0.5)] animate-in fade-in zoom-in duration-300"
             style={{ background: "linear-gradient(145deg, rgba(30, 41, 59, 0.95), rgba(15, 23, 42, 0.98))" }}
           >
             <div className="absolute top-0 inset-x-0 h-[1px] bg-gradient-to-r from-transparent via-cyan-500/50 to-transparent"></div>
-            
+
             <div className="p-8">
               <div className="flex items-center justify-between mb-6">
                 <div>
                   <span className="text-[9px] font-black uppercase tracking-[0.2em] text-cyan-400 bg-cyan-400/10 px-2.5 py-1 rounded-full">NTC Rezervácia</span>
                   <h3 className="text-xl font-bold text-white mt-3">Nová rezervácia</h3>
                 </div>
-                <button 
+                <button
                   onClick={() => setIsModalOpen(false)}
                   className="p-2 rounded-full bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition-colors cursor-pointer"
                 >
@@ -1319,68 +1318,68 @@ const getSlovakiaTimeParts = (dateInput: string | Date) => {
                 </div>
               </div>
 
-            <form onSubmit={handleCreateBookingSubmit} className="space-y-5">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                <div>
-                  <label className="block text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-2 pl-1">Poznámka / Názov hry</label>
-                  <div className="relative flex items-center group">
-                    <MessageSquare className="absolute left-4 h-4 w-4 text-slate-500 group-focus-within:text-cyan-400 transition-colors z-10 pointer-events-none" />
-                    <input
-                      type="text"
-                      value={formTitle}
-                      onChange={(e) => setFormTitle(e.target.value)}
-                      className="w-full h-14 pl-12 pr-4 text-sm text-white bg-white/5 border border-white/5 rounded-xl outline-none focus:bg-cyan-500/5 focus:border-cyan-500/30 focus:ring-1 focus:ring-cyan-500/30 transition-all placeholder:text-slate-600"
-                    />
+              <form onSubmit={handleCreateBookingSubmit} className="space-y-5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-2 pl-1">Poznámka / Názov hry</label>
+                    <div className="relative flex items-center group">
+                      <MessageSquare className="absolute left-4 h-4 w-4 text-slate-500 group-focus-within:text-cyan-400 transition-colors z-10 pointer-events-none" />
+                      <input
+                        type="text"
+                        value={formTitle}
+                        onChange={(e) => setFormTitle(e.target.value)}
+                        className="w-full h-14 pl-12 pr-4 text-sm text-white bg-white/5 border border-white/5 rounded-xl outline-none focus:bg-cyan-500/5 focus:border-cyan-500/30 focus:ring-1 focus:ring-cyan-500/30 transition-all placeholder:text-slate-600"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-2 pl-1">Dĺžka rezervácie</label>
+                    <div className="relative flex items-center group">
+                      <Clock className="absolute left-4 h-4 w-4 text-slate-500 group-focus-within:text-cyan-400 transition-colors z-10 pointer-events-none" />
+                      <select
+                        value={formDurationMinutes}
+                        onChange={(e) => setFormDurationMinutes(parseInt(e.target.value))}
+                        className="w-full h-14 pl-12 pr-10 text-sm text-white bg-white/5 border border-white/5 rounded-xl outline-none focus:bg-cyan-500/5 focus:border-cyan-500/30 focus:ring-1 focus:ring-cyan-500/30 transition-all appearance-none"
+                      >
+                        <option value={30} className="bg-slate-900 text-white">30 minút</option>
+                        <option value={60} className="bg-slate-900 text-white">1 hodina</option>
+                        <option value={90} className="bg-slate-900 text-white">1,5 hodiny</option>
+                        <option value={120} className="bg-slate-900 text-white">2 hodiny</option>
+                      </select>
+                    </div>
                   </div>
                 </div>
-                <div>
-                  <label className="block text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-2 pl-1">Dĺžka rezervácie</label>
-                  <div className="relative flex items-center group">
-                    <Clock className="absolute left-4 h-4 w-4 text-slate-500 group-focus-within:text-cyan-400 transition-colors z-10 pointer-events-none" />
-                    <select
-                      value={formDurationMinutes}
-                      onChange={(e) => setFormDurationMinutes(parseInt(e.target.value))}
-                      className="w-full h-14 pl-12 pr-10 text-sm text-white bg-white/5 border border-white/5 rounded-xl outline-none focus:bg-cyan-500/5 focus:border-cyan-500/30 focus:ring-1 focus:ring-cyan-500/30 transition-all appearance-none"
-                    >
-                      <option value={30} className="bg-slate-900 text-white">30 minút</option>
-                      <option value={60} className="bg-slate-900 text-white">1 hodina</option>
-                      <option value={90} className="bg-slate-900 text-white">1,5 hodiny</option>
-                      <option value={120} className="bg-slate-900 text-white">2 hodiny</option>
-                    </select>
+
+                {errorMsg && (
+                  <div className="text-xs font-bold text-red-400 bg-red-950/20 border border-red-500/20 rounded-xl p-3">
+                    ⚠ {errorMsg}
                   </div>
-                </div>
-              </div>
+                )}
 
-              {errorMsg && (
-                <div className="text-xs font-bold text-red-400 bg-red-950/20 border border-red-500/20 rounded-xl p-3">
-                  ⚠ {errorMsg}
-                </div>
-              )}
-
-              <button
-                type="submit"
-                className="ntc-booking-submit-btn"
-              >
-                Vytvoriť rezerváciu
-              </button>
-            </form>
+                <button
+                  type="submit"
+                  className="ntc-booking-submit-btn"
+                >
+                  Vytvoriť rezerváciu
+                </button>
+              </form>
+            </div>
           </div>
-        </div>
         </div>
       )}
 
       {/* Confirmation/Error Modal */}
       {confirmModal.isOpen && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
-          <div 
+          <div
             className="absolute inset-0 bg-slate-950/80 backdrop-blur-md"
             onClick={() => confirmModal.isError ? setConfirmModal({ isOpen: false }) : null}
           />
-          <div 
+          <div
             className="relative w-full max-w-sm rounded-3xl border overflow-hidden shadow-2xl animate-in fade-in zoom-in duration-200"
-            style={{ 
-              background: "rgba(15, 23, 42, 0.95)", 
-              borderColor: confirmModal.isError ? "rgba(239, 68, 68, 0.3)" : "var(--border)" 
+            style={{
+              background: "rgba(15, 23, 42, 0.95)",
+              borderColor: confirmModal.isError ? "rgba(239, 68, 68, 0.3)" : "var(--border)"
             }}
           >
             <div className="p-6">
@@ -1397,7 +1396,7 @@ const getSlovakiaTimeParts = (dateInput: string | Date) => {
               <p className="text-sm text-slate-300 mb-6">
                 {confirmModal.message}
               </p>
-              
+
               <div className="flex gap-3 justify-end">
                 <button
                   onClick={() => setConfirmModal({ isOpen: false })}
@@ -1422,18 +1421,18 @@ const getSlovakiaTimeParts = (dateInput: string | Date) => {
       {/* Booking Info Modal */}
       {infoModalItem && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
-          <div 
+          <div
             className="absolute inset-0 bg-slate-950/60 backdrop-blur-xl"
             onClick={() => setInfoModalItem(null)}
           />
-          <div 
+          <div
             className="relative w-full max-w-sm rounded-3xl border border-white/10 overflow-hidden shadow-[0_0_50px_rgba(0,0,0,0.5)] animate-in fade-in zoom-in duration-200"
             style={{ background: "linear-gradient(145deg, rgba(30, 41, 59, 0.95), rgba(15, 23, 42, 0.98))" }}
           >
             <div className="p-6">
               <div className="flex items-center justify-between mb-4">
                 <h3 className="text-lg font-bold text-white">Detail rezervácie</h3>
-                <button 
+                <button
                   onClick={() => setInfoModalItem(null)}
                   className="p-2 rounded-full bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition-colors cursor-pointer"
                 >
@@ -1451,7 +1450,7 @@ const getSlovakiaTimeParts = (dateInput: string | Date) => {
                     <div className="text-xs text-slate-500">Čas</div>
                     <div className="font-bold text-white">
                       {new Intl.DateTimeFormat("sk-SK", { day: "numeric", month: "long", year: "numeric" }).format(new Date(infoModalItem.booking.start))}
-                      <br/>
+                      <br />
                       {new Intl.DateTimeFormat("sk-SK", { hour: "2-digit", minute: "2-digit" }).format(new Date(infoModalItem.booking.start))} - {new Intl.DateTimeFormat("sk-SK", { hour: "2-digit", minute: "2-digit" }).format(new Date(infoModalItem.booking.end))}
                     </div>
                   </div>

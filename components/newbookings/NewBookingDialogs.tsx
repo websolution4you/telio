@@ -461,9 +461,9 @@ export function CreateBookingDialog(props: CreateDialogProps) {
           {/* MultiSport karty (len pre bežných klientov) */}
           {!props.isAdmin && !props.isNtcTeam && (
             <div className="space-y-1.5">
-              <div className="grid grid-cols-2 gap-2.5">
-                {/* Karta č. 1 */}
-                <label className={`flex items-center gap-2.5 rounded-2xl border p-3 cursor-pointer transition select-none ${props.multisportCardsCount >= 1
+              <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
+                {/* Karta 1 */}
+                <label className={`flex items-center gap-2 sm:gap-2.5 rounded-2xl border px-2.5 py-2.5 sm:p-3 cursor-pointer transition select-none ${props.multisportCardsCount >= 1
                     ? "border-emerald-500 bg-emerald-50 text-emerald-950 font-semibold shadow-2xs"
                     : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100/70"
                   }`}>
@@ -479,11 +479,11 @@ export function CreateBookingDialog(props: CreateDialogProps) {
                     }}
                     className="h-4 w-4 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300 cursor-pointer shrink-0"
                   />
-                  <span className="text-xs font-bold leading-snug">MultiSport karta č. 1</span>
+                  <span className="text-[11.5px] sm:text-xs font-bold leading-snug whitespace-nowrap">MultiSport karta 1</span>
                 </label>
 
-                {/* Karta č. 2 */}
-                <label className={`flex items-center gap-2.5 rounded-2xl border p-3 cursor-pointer transition select-none ${props.multisportCardsCount === 2
+                {/* Karta 2 */}
+                <label className={`flex items-center gap-2 sm:gap-2.5 rounded-2xl border px-2.5 py-2.5 sm:p-3 cursor-pointer transition select-none ${props.multisportCardsCount === 2
                     ? "border-emerald-500 bg-emerald-50 text-emerald-950 font-semibold shadow-2xs"
                     : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100/70"
                   }`}>
@@ -499,7 +499,7 @@ export function CreateBookingDialog(props: CreateDialogProps) {
                     }}
                     className="h-4 w-4 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300 cursor-pointer shrink-0"
                   />
-                  <span className="text-xs font-bold leading-snug">MultiSport karta č. 2</span>
+                  <span className="text-[11.5px] sm:text-xs font-bold leading-snug whitespace-nowrap">MultiSport karta 2</span>
                 </label>
               </div>
               {props.multisportCardsCount > 0 && (
