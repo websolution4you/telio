@@ -78,48 +78,24 @@ const courtName = (value: string) => {
     .replace("-", " ");
 };
 
-const statTones = {
-  emerald: {
-    iconWrap: "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80",
-    badge: "bg-emerald-50/80 text-emerald-700",
-  },
-  sky: {
-    iconWrap: "bg-sky-50 text-sky-700 ring-1 ring-sky-200/80",
-    badge: "bg-sky-50/80 text-sky-700",
-  },
-  indigo: {
-    iconWrap: "bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200/80",
-    badge: "bg-indigo-50/80 text-indigo-700",
-  },
-  amber: {
-    iconWrap: "bg-amber-50 text-amber-700 ring-1 ring-amber-200/80",
-    badge: "bg-amber-50/80 text-amber-700",
-  },
-} as const;
-
-type StatTone = keyof typeof statTones;
-
 function StatCard({
   icon: Icon,
   label,
   period,
   value,
-  tone = "emerald",
 }: {
   icon: typeof Clock3;
   label: string;
   period: string;
   value: string;
-  tone?: StatTone;
 }) {
-  const palette = statTones[tone];
   return (
     <div className="flex flex-col justify-between rounded-2xl border border-slate-200/90 bg-white p-3.5 sm:p-5 shadow-[0_6px_20px_-8px_rgba(15,23,42,0.08)] transition hover:border-slate-300/90 hover:shadow-md">
       <div className="flex items-center justify-between gap-2">
-        <span className={`grid h-9 w-9 sm:h-10 sm:w-10 shrink-0 place-items-center rounded-xl ${palette.iconWrap}`}>
+        <span className="grid h-9 w-9 sm:h-10 sm:w-10 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-600 ring-1 ring-slate-200/80">
           <Icon className="h-4 w-4 sm:h-5 sm:w-5" />
         </span>
-        <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold tracking-tight ${palette.badge}`}>
+        <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold tracking-tight text-slate-600">
           {period}
         </span>
       </div>
@@ -521,28 +497,24 @@ function UserDashboardPage({ currentUser }: { currentUser: SessionPayload }) {
                 label="Odohrané hodiny"
                 period="Tento mesiac"
                 value={`${formatHours(stats.pastHoursThisMonth)} hod.`}
-                tone="emerald"
               />
               <StatCard
                 icon={CalendarDays}
                 label="Naplánované hodiny"
                 period="Tento mesiac"
                 value={`${formatHours(stats.futureHoursThisMonth)} hod.`}
-                tone="sky"
               />
               <StatCard
                 icon={Activity}
                 label="Počet rezervácií"
                 period="Tento mesiac"
                 value={String(stats.totalBookings || 0)}
-                tone="indigo"
               />
               <StatCard
                 icon={Trophy}
                 label="Odohrané spolu"
                 period="Celkovo"
                 value={`${formatHours(totalPlayedHours)} hod.`}
-                tone="amber"
               />
             </div>
             <div className="grid gap-4 sm:gap-6 lg:grid-cols-2">
