@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, Calendar, CalendarSync, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, Coins, CreditCard, List, Loader2, MessageSquare, Phone, Plus, Repeat, Sparkles, Trash2, User, Users, X } from "lucide-react";
-import type { Booking, BookingSubSlot, Court } from "@/lib/bookings/mockBookings";
+import { AlertTriangle, ArrowRight, Calendar, CalendarSync, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, Coins, CreditCard, List, Loader2, Lock, MessageSquare, Phone, Plus, Repeat, Sparkles, Trash2, User, Users, X } from "lucide-react";
+import type { Booking, BookingSubSlot, Court, SportType } from "@/lib/bookings/mockBookings";
 import {
   type CalendarAccessMode,
   isAdminReservationBlockRow,
@@ -14,7 +14,13 @@ import {
 import { calculateNtcBookingPrice } from "@/lib/bookings/pricing";
 import type { NtcPricelist } from "@/lib/bookings/pricingTypes";
 import { formatDuration } from "@/lib/bookings/rolePolicy";
-import { fetchSeriesBookingsAction, updateBookingSubSlotsAction } from "@/app/actions/bookings";
+import {
+  createFullDayBlockAction,
+  fetchSeriesBookingsAction,
+  updateBookingSubSlotsAction,
+  type CreateFullDayBlockResult,
+  type FullDayBlockConflictItem,
+} from "@/app/actions/bookings";
 import {
   type AdminReservationCategory,
   DEFAULT_ADMIN_CATEGORIES,
@@ -1733,7 +1739,7 @@ export function DeleteDialog({
 
         {isSeries && (
           <div className="mt-4 rounded-2xl border border-indigo-200 bg-indigo-50/70 p-3.5 text-xs space-y-2.5">
-            <span className="font-bold text-indigo-950 block">Táto rezervácia je súčasťou série:</span>
+            <span className="font-bold text-indigo-950 block">Táto rezervácia je súčasťou série / skupinovej blokácie:</span>
             <label className="flex items-center gap-2.5 text-slate-800 cursor-pointer">
               <input
                 type="radio"
@@ -1742,7 +1748,7 @@ export function DeleteDialog({
                 onChange={() => setDeleteSeries(false)}
                 className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
               />
-              <span>Zrušiť <b>iba tento jeden termín</b></span>
+              <span>Zrušiť <b>iba tento jeden kurt / termín</b></span>
             </label>
             <label className="flex items-center gap-2.5 text-slate-800 cursor-pointer">
               <input
@@ -1752,7 +1758,7 @@ export function DeleteDialog({
                 onChange={() => setDeleteSeries(true)}
                 className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
               />
-              <span>Zrušiť <b>celú sériu</b> (všetky budúce termíny)</span>
+              <span>Zrušiť <b>celú sériu / celodennú akciu</b> naraz</span>
             </label>
           </div>
         )}
@@ -2195,13 +2201,18 @@ export function SeriesOverviewDialog({
                         {idx + 1}.
                       </span>
                       <div className="min-w-0">
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="text-xs sm:text-sm font-bold text-slate-900">
                             {formatDate(b.start)}
                           </span>
                           <span className="text-xs font-semibold text-slate-600">
                             {formatTime(b.start)} – {formatTime(b.end)}
                           </span>
+                          {courts && (
+                            <span className="rounded-md border border-slate-200 bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-700">
+                              {formatCourtDisplayName(courts.find((c) => c.id === b.courtId))}
+                            </span>
+                          )}
                         </div>
                         <div className="flex items-center gap-1.5 mt-0.5">
                           {isCancelled ? (
@@ -2294,6 +2305,450 @@ export function SeriesOverviewDialog({
             Zavrieť
           </button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+const FULL_DAY_SPORT_OPTIONS: Array<{ id: SportType; label: string; courtsInfo: string }> = [
+  { id: "badminton", label: "Bedminton", courtsInfo: "10 kurtov (07:00 – 22:00)" },
+  { id: "squash", label: "Squash", courtsInfo: "4 kurty (07:00 – 22:00)" },
+  { id: "tennis", label: "Tenis indoor", courtsInfo: "6 kurtov (07:00 – 22:00)" },
+  { id: "tennis-clay", label: "Tenis antuka", courtsInfo: "4 dvorce (07:00/08:00 – 22:00/16:30)" },
+];
+
+export function FullDayBlockDialog({
+  initialDateKey,
+  categories,
+  onClose,
+  onSuccess,
+}: {
+  initialDateKey: string;
+  categories?: AdminReservationCategory[];
+  onClose: () => void;
+  onSuccess: (result: Extract<CreateFullDayBlockResult, { success: true }>) => void;
+}) {
+  const [loading, setLoading] = useState(false);
+  useModalBackDismiss(true, () => {
+    if (!loading) onClose();
+  });
+
+  const availableCategories = useMemo(() => {
+    return categories && categories.length > 0 ? categories : DEFAULT_ADMIN_CATEGORIES;
+  }, [categories]);
+
+  const defaultCategory = useMemo(() => {
+    return (
+      availableCategories.find((c) => /podujat|turnaj|akci/i.test(c.name)) ||
+      availableCategories.find((c) => c.name.toLowerCase() === "rezervácia admin") ||
+      availableCategories[0]
+    );
+  }, [availableCategories]);
+
+  const [isMultiDay, setIsMultiDay] = useState(false);
+  const [startDate, setStartDate] = useState(initialDateKey);
+  const [endDate, setEndDate] = useState(initialDateKey);
+  const [selectedSports, setSelectedSports] = useState<SportType[]>([
+    "badminton",
+    "squash",
+    "tennis",
+    "tennis-clay",
+  ]);
+  const [blockType, setBlockType] = useState<string>(defaultCategory?.name || "Rezervácia Admin");
+  const [categoryOpen, setCategoryOpen] = useState(false);
+  const [eventTitle, setEventTitle] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [conflicts, setConflicts] = useState<FullDayBlockConflictItem[] | null>(null);
+
+  useEffect(() => {
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, []);
+
+  const selectedCategoryObj = useMemo(() => {
+    const lower = blockType.toLowerCase();
+    return (
+      availableCategories.find((c) => c.name.toLowerCase() === lower || c.id.toLowerCase() === lower) ||
+      availableCategories[0]
+    );
+  }, [availableCategories, blockType]);
+
+  const allSportsSelected = selectedSports.length === FULL_DAY_SPORT_OPTIONS.length;
+
+  const toggleSport = (sportId: SportType) => {
+    setConflicts(null);
+    setError(null);
+    setSelectedSports((prev) =>
+      prev.includes(sportId) ? prev.filter((s) => s !== sportId) : [...prev, sportId]
+    );
+  };
+
+  const selectAllSports = () => {
+    setConflicts(null);
+    setError(null);
+    setSelectedSports(FULL_DAY_SPORT_OPTIONS.map((s) => s.id));
+  };
+
+  const formatConflictTime = (startIso: string, endIso: string) => {
+    const dFmt = new Intl.DateTimeFormat("sk-SK", {
+      timeZone: "Europe/Bratislava",
+      day: "numeric",
+      month: "numeric",
+    }).format(new Date(startIso));
+    const tFmt = (iso: string) =>
+      new Intl.DateTimeFormat("sk-SK", {
+        timeZone: "Europe/Bratislava",
+        hour: "2-digit",
+        minute: "2-digit",
+      }).format(new Date(iso));
+    return `${dFmt} ${tFmt(startIso)} – ${tFmt(endIso)}`;
+  };
+
+  const executeBlock = async (resolution: "auto" | "block_around" | "cancel_and_refund") => {
+    if (selectedSports.length === 0) {
+      setError("Vyberte aspoň jeden šport / priestor na zablokovanie.");
+      return;
+    }
+    const effectiveEnd = isMultiDay ? endDate : startDate;
+    if (effectiveEnd < startDate) {
+      setError("Dátum ukončenia nemôže byť pred dátumom začiatku.");
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
+
+    const res = await createFullDayBlockAction({
+      startDate,
+      endDate: effectiveEnd,
+      sports: selectedSports,
+      eventTitle: eventTitle.trim() || blockType,
+      adminBlockType: blockType,
+      conflictResolution: resolution,
+    });
+
+    setLoading(false);
+
+    if (res.success) {
+      onSuccess(res);
+      return;
+    }
+
+    if (res.code === "CONFLICTS_FOUND" && res.conflicts) {
+      setConflicts(res.conflicts);
+      return;
+    }
+
+    setError(res.error || "Celodennú blokáciu sa nepodarilo vytvoriť.");
+  };
+
+  return (
+    <div className="fixed inset-0 z-[130] flex items-center justify-center p-3 sm:p-4">
+      <div
+        className="absolute inset-0 bg-slate-950/45 backdrop-blur-xs"
+        onClick={() => {
+          if (!loading) onClose();
+        }}
+      />
+      <div className="relative flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl">
+        {/* Header */}
+        <div className="flex items-start justify-between gap-3 border-b border-slate-100 p-4 sm:p-6">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-slate-900 text-white shadow-xs">
+              <Lock className="h-4 w-4" />
+            </div>
+            <div>
+              <h2 className="text-base sm:text-lg font-bold text-slate-950">
+                Celodenná blokácia priestorov
+              </h2>
+              <p className="text-xs text-slate-500">
+                Hromadné uzavretie kurtov pre podujatie alebo akciu v NTC.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            disabled={loading}
+            onClick={onClose}
+            className="shrink-0 rounded-xl border border-slate-200 bg-white p-1.5 text-slate-400 hover:bg-slate-50 hover:text-slate-700 cursor-pointer"
+            aria-label="Zavrieť"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        {/* Body */}
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
+          {/* 1. Dátum akcie */}
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <span className="text-xs font-bold text-slate-700">Termín akcie</span>
+              <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-0.5 text-[11px] font-bold">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMultiDay(false);
+                    setEndDate(startDate);
+                    setConflicts(null);
+                    setError(null);
+                  }}
+                  className={`rounded-lg px-2.5 py-1 transition cursor-pointer ${
+                    !isMultiDay ? "bg-white text-slate-900 shadow-2xs" : "text-slate-500 hover:text-slate-800"
+                  }`}
+                >
+                  1 deň
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMultiDay(true);
+                    setConflicts(null);
+                    setError(null);
+                  }}
+                  className={`rounded-lg px-2.5 py-1 transition cursor-pointer ${
+                    isMultiDay ? "bg-white text-slate-900 shadow-2xs" : "text-slate-500 hover:text-slate-800"
+                  }`}
+                >
+                  Viac dní
+                </button>
+              </div>
+            </div>
+
+            {!isMultiDay ? (
+              <input
+                type="date"
+                value={startDate}
+                onChange={(e) => {
+                  setStartDate(e.target.value);
+                  setEndDate(e.target.value);
+                  setConflicts(null);
+                  setError(null);
+                }}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-bold text-slate-900 outline-none transition focus:border-slate-400 focus:bg-white"
+              />
+            ) : (
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <span className="block text-[11px] font-semibold text-slate-500 mb-1">Od</span>
+                  <input
+                    type="date"
+                    value={startDate}
+                    onChange={(e) => {
+                      const nextStart = e.target.value;
+                      setStartDate(nextStart);
+                      if (endDate < nextStart) setEndDate(nextStart);
+                      setConflicts(null);
+                      setError(null);
+                    }}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs sm:text-sm font-bold text-slate-900 outline-none transition focus:border-slate-400 focus:bg-white"
+                  />
+                </div>
+                <div>
+                  <span className="block text-[11px] font-semibold text-slate-500 mb-1">Do (max. 14 dní)</span>
+                  <input
+                    type="date"
+                    min={startDate}
+                    value={endDate}
+                    onChange={(e) => {
+                      setEndDate(e.target.value);
+                      setConflicts(null);
+                      setError(null);
+                    }}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs sm:text-sm font-bold text-slate-900 outline-none transition focus:border-slate-400 focus:bg-white"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* 2. Výber priestorov */}
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <span className="text-xs font-bold text-slate-700">Priestory na zablokovanie</span>
+              {!allSportsSelected && (
+                <button
+                  type="button"
+                  onClick={selectAllSports}
+                  className="text-[11px] font-bold text-slate-700 underline hover:text-slate-950 cursor-pointer"
+                >
+                  Vybrať celé NTC (všetkých 24 kurtov)
+                </button>
+              )}
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {FULL_DAY_SPORT_OPTIONS.map((opt) => {
+                const checked = selectedSports.includes(opt.id);
+                return (
+                  <label
+                    key={opt.id}
+                    className={`flex items-start gap-2.5 rounded-2xl border p-2.5 cursor-pointer transition select-none ${
+                      checked
+                        ? "border-slate-900 bg-slate-900/[0.04] text-slate-950 shadow-2xs"
+                        : "border-slate-200 bg-slate-50/70 text-slate-500 hover:bg-slate-100/70"
+                    }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggleSport(opt.id)}
+                      className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-slate-900 cursor-pointer"
+                    />
+                    <div className="min-w-0">
+                      <span className="block text-xs font-bold leading-tight">{opt.label}</span>
+                      <span className="block text-[10.5px] text-slate-500 mt-0.5">{opt.courtsInfo}</span>
+                    </div>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 3. Kategória a Názov akcie */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="relative">
+              <span className="mb-1.5 block text-xs font-bold text-slate-700">Kategória (farba)</span>
+              <button
+                type="button"
+                onClick={() => setCategoryOpen((p) => !p)}
+                className="flex w-full items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-bold text-slate-900 hover:bg-white cursor-pointer"
+              >
+                <span className="flex items-center gap-2 truncate">
+                  <span
+                    className="h-3.5 w-3.5 rounded border shrink-0"
+                    style={{
+                      backgroundColor: selectedCategoryObj?.color || "#BAE6FD",
+                      borderColor: selectedCategoryObj?.border || "#7DD3FC",
+                    }}
+                  />
+                  <span className="truncate">{selectedCategoryObj?.name || blockType}</span>
+                </span>
+                <ChevronDown className={`h-4 w-4 text-slate-400 shrink-0 transition-transform ${categoryOpen ? "rotate-180" : ""}`} />
+              </button>
+
+              {categoryOpen && (
+                <div className="absolute left-0 right-0 z-50 mt-1 max-h-52 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl">
+                  {availableCategories.map((cat) => (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => {
+                        setBlockType(cat.name);
+                        setCategoryOpen(false);
+                      }}
+                      className={`flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-semibold text-left cursor-pointer ${
+                        cat.name.toLowerCase() === blockType.toLowerCase()
+                          ? "bg-slate-100 text-slate-950 font-bold"
+                          : "text-slate-700 hover:bg-slate-50"
+                      }`}
+                    >
+                      <span
+                        className="h-3.5 w-3.5 rounded border shrink-0"
+                        style={{ backgroundColor: cat.color, borderColor: cat.border }}
+                      />
+                      <span className="truncate">{cat.name}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div>
+              <span className="mb-1.5 block text-xs font-bold text-slate-700">Názov akcie</span>
+              <input
+                type="text"
+                value={eventTitle}
+                onChange={(e) => setEventTitle(e.target.value)}
+                placeholder="Napr. Firemné podujatie / Turnaj"
+                maxLength={120}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-900 outline-none transition focus:border-slate-400 focus:bg-white"
+              />
+            </div>
+          </div>
+
+          {/* 4. Varovanie pri existujúcich rezerváciách */}
+          {conflicts && conflicts.length > 0 && (
+            <div className="rounded-2xl border border-amber-300 bg-amber-50/90 p-3.5 space-y-3">
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" />
+                <div className="text-xs text-amber-950">
+                  <strong className="block font-bold">
+                    Na vybraný termín už existujú rezervácie ({conflicts.length}):
+                  </strong>
+                  <span className="text-[11px] text-amber-800">
+                    Zvoľte, či chcete zablokovať voľné hodiny okolo nich, alebo ich zrušiť s vrátením kreditu.
+                  </span>
+                </div>
+              </div>
+
+              <div className="max-h-36 overflow-y-auto rounded-xl border border-amber-200/90 bg-white divide-y divide-slate-100 text-[11px]">
+                {conflicts.map((c) => (
+                  <div key={c.id} className="flex items-center justify-between gap-2 px-3 py-2">
+                    <div className="min-w-0">
+                      <strong className="font-bold text-slate-900">{c.courtLabel}</strong>
+                      <span className="text-slate-500"> • {formatConflictTime(c.start, c.end)}</span>
+                      <span className="block truncate text-slate-600">{c.customerName}</span>
+                    </div>
+                    <span className="shrink-0 rounded-md bg-slate-100 px-2 py-0.5 font-bold text-slate-700">
+                      {c.isInternalBlock ? "Blokácia" : `${c.priceEur.toFixed(2)} €`}
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex flex-col gap-2 pt-1">
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => void executeBlock("block_around")}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-950 px-4 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+                >
+                  {loading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  <span>Zablokovať voľné časy okolo existujúcich rezervácií</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => void executeBlock("cancel_and_refund")}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-rose-300 bg-rose-50 px-4 py-2.5 text-xs font-bold text-rose-800 hover:bg-rose-100 disabled:opacity-50 cursor-pointer"
+                >
+                  {loading && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  <span>Zrušiť existujúce (automaticky vrátiť kredit) a zablokovať celý deň</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {error && (
+            <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-semibold text-red-700">
+              {error}
+            </div>
+          )}
+        </div>
+
+        {/* Footer */}
+        {!conflicts && (
+          <div className="flex items-center justify-end gap-2.5 border-t border-slate-100 bg-slate-50/70 px-4 py-3.5 sm:px-6">
+            <button
+              type="button"
+              disabled={loading}
+              onClick={onClose}
+              className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+            >
+              Zrušiť
+            </button>
+            <button
+              type="button"
+              disabled={loading || selectedSports.length === 0}
+              onClick={() => void executeBlock("auto")}
+              className="flex items-center gap-2 rounded-xl bg-slate-950 px-5 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+            >
+              {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Lock className="h-3.5 w-3.5" />}
+              <span>{loading ? "Blokujem priestory..." : "Zablokovať vybrané priestory"}</span>
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

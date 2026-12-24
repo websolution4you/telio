@@ -4,7 +4,7 @@ import { startTransition, useCallback, useEffect, useMemo, useRef, useState } fr
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowUpRight, CalendarDays, CalendarSync, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Clock, Coins, LayoutDashboard, LogIn, LogOut, Palette, Plus, Receipt, Repeat, Settings, ShieldCheck, Sparkles, UserPlus, Users, X } from "lucide-react";
+import { ArrowUpRight, CalendarDays, CalendarSync, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Clock, Coins, LayoutDashboard, Lock, LogIn, LogOut, Palette, Plus, Receipt, Repeat, Settings, ShieldCheck, Sparkles, UserPlus, Users, X } from "lucide-react";
 import TennisBallAvatar from "@/components/icons/TennisBallAvatar";
 import { ThreeDChartIcon, ThreeDSettingsIcon, ThreeDUserAvatarIcon } from "@/components/icons/ThreeDNavIcons";
 import { createBookingAction, createRecurringBookingAction, deleteBookingAction, fetchAuthorizedCalendarItemsAction, fetchMyRolePolicyAction, fetchPublicAvailabilityAction, rescheduleBookingAction } from "@/app/actions/bookings";
@@ -41,7 +41,7 @@ import {
 import HolographicTennisCourt from "./HolographicTennisCourt";
 import NewBookingsHeader from "./NewBookingsHeader";
 import NewBookingAuth from "./NewBookingAuth";
-import { BookingDetailDialog, CreateBookingDialog, DeleteDialog, RescheduleConfirmDialog, SeriesOverviewDialog, formatCourtDisplayName, type DetailCalendarItem } from "./NewBookingDialogs";
+import { BookingDetailDialog, CreateBookingDialog, DeleteDialog, FullDayBlockDialog, RescheduleConfirmDialog, SeriesOverviewDialog, formatCourtDisplayName, type DetailCalendarItem } from "./NewBookingDialogs";
 
 type Props = {
   courts: Court[];
@@ -669,6 +669,7 @@ export default function NewBookingsCalendar({
   const [daysOfWeek, setDaysOfWeek] = useState<number[]>([1]);
   const [untilDate, setUntilDate] = useState("");
   const [seriesOverviewGroupId, setSeriesOverviewGroupId] = useState<string | null>(null);
+  const [fullDayBlockOpen, setFullDayBlockOpen] = useState(false);
   const [clientPlayerName, setClientPlayerName] = useState("");
   const [multisportCardsCount, setMultisportCardsCount] = useState<0 | 1 | 2>(0);
   const [walletBalance, setWalletBalance] = useState<number | null>(initialWalletBalance ?? null);
@@ -2139,12 +2140,14 @@ export default function NewBookingsCalendar({
       setWalletBalance(result.wallet.balanceEur);
     }
     if (deleteEntireSeries && delBooking.recurringGroupId) {
+      const wipeEntireGroup = Boolean((result as { cancelledEntireGroup?: boolean }).cancelledEntireGroup);
       const fromMs = new Date(delBooking.start).getTime();
       setItems((current) =>
         current.filter((item) => {
           if (item.kind === "public-occupied") return true;
           const b = item.booking;
-          return !(b.recurringGroupId === delBooking.recurringGroupId && new Date(b.start).getTime() >= fromMs);
+          if (b.recurringGroupId !== delBooking.recurringGroupId) return true;
+          return wipeEntireGroup ? false : new Date(b.start).getTime() < fromMs;
         })
       );
     } else {
@@ -3372,18 +3375,45 @@ export default function NewBookingsCalendar({
                   Dnes + 7 dní
                 </button>
               </div>
+
+              {currentUser?.role === "admin" && (
+                <button
+                  type="button"
+                  onClick={() => setFullDayBlockOpen(true)}
+                  className={`md:hidden inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-extrabold transition cursor-pointer shrink-0 ${
+                    isEmbeddedMobileApp
+                      ? "border border-white/15 bg-white/10 text-white hover:bg-white/15"
+                      : "border border-slate-300 bg-slate-900 text-white shadow-2xs hover:bg-slate-800"
+                  }`}
+                >
+                  <Lock className="h-3.5 w-3.5" />
+                  <span>Akcia / deň</span>
+                </button>
+              )}
             </div>
 
-            <span className="hidden md:flex md:order-3 items-center gap-1.5 text-xs font-medium text-slate-500 shrink-0">
-              <Clock className={`h-4 w-4 ${isDateBeyondBookingHorizon(date) ? "text-amber-500" : "text-slate-400"}`} />
-              {!currentUser
-                ? "Prehľad obsadenosti"
-                : currentUser.role === "admin"
-                  ? "Bez limitu"
+            {currentUser?.role === "admin" ? (
+              <div className="hidden md:flex md:order-3 items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setFullDayBlockOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-slate-900 bg-slate-900 px-3.5 py-1.5 text-xs font-bold text-white shadow-2xs transition hover:bg-slate-800 active:scale-[0.98] cursor-pointer"
+                  title="Hromadne zablokovať celý deň pre akciu v NTC"
+                >
+                  <Lock className="h-3.5 w-3.5" />
+                  <span>Zablokovať deň (Akcia)</span>
+                </button>
+              </div>
+            ) : (
+              <span className="hidden md:flex md:order-3 items-center gap-1.5 text-xs font-medium text-slate-500 shrink-0">
+                <Clock className={`h-4 w-4 ${isDateBeyondBookingHorizon(date) ? "text-amber-500" : "text-slate-400"}`} />
+                {!currentUser
+                  ? "Prehľad obsadenosti"
                   : isDateBeyondBookingHorizon(date)
                     ? `Náhľad obsadenosti (rez. max. ${formatHorizonDaysSk(bookingHorizonDays)})`
                     : `Rezervácia max. ${formatHorizonDaysSk(bookingHorizonDays)}`}
-            </span>
+              </span>
+            )}
           </div>
         </div>
 
@@ -3519,6 +3549,39 @@ export default function NewBookingsCalendar({
             setPendingSlot(null);
           }}
           onSuccess={(user) => handleAuthSuccess(user)}
+        />
+      )}
+      {fullDayBlockOpen && currentUser?.role === "admin" && (
+        <FullDayBlockDialog
+          initialDateKey={dateKey(date)}
+          categories={categories}
+          onClose={() => setFullDayBlockOpen(false)}
+          onSuccess={(res) => {
+            setFullDayBlockOpen(false);
+            for (const b of res.bookings) {
+              knownBookingIds.current.add(b.id);
+            }
+            const cancelledSet = new Set(res.cancelledBookingIds || []);
+            setItems((prev) => {
+              const filtered = cancelledSet.size > 0
+                ? prev.filter((item) => item.kind === "public-occupied" || !cancelledSet.has(item.booking.id))
+                : prev;
+              const existingIds = new Set(
+                filtered
+                  .filter((i): i is DetailCalendarItem => i.kind !== "public-occupied")
+                  .map((i) => i.booking.id)
+              );
+              const added = res.bookings
+                .filter((b) => !existingIds.has(b.id))
+                .map((b) => toCurrentAccessBookingItem(b));
+              return [...filtered, ...added];
+            });
+            const refundInfo =
+              res.cancelledConflictsCount > 0
+                ? ` (zrušené kolidujúce rezervácie: ${res.cancelledConflictsCount}, vrátený kredit: ${res.totalRefundedEur.toFixed(2)} €)`
+                : "";
+            setNotice(`Celodenná blokácia bola úspešne vytvorená (${res.createdCount} blokov kurtov)${refundInfo}.`);
+          }}
         />
       )}
       {slot && (

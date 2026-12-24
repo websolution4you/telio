@@ -13,7 +13,7 @@ import { walletEnabledForUser } from "@/lib/server/wallet";
 import { calculateNtcBookingPrice } from "@/lib/bookings/pricing";
 import { getActivePricelist } from "@/app/actions/pricelists";
 import { createBratislavaIso, getBratislavaDateKey, getBratislavaDateParts, getCourtOperatingLimitMinutes, getMinBookingDurationMinutes, isAllowedBookingDuration, formatBratislavaDateTime, type RoleBookingPolicy } from "@/lib/bookings/rolePolicy";
-import { courts as ntcCourts, type SportType, type BookingSubSlot, type Booking, type BookingStatus } from "@/lib/bookings/mockBookings";
+import { courts as ntcCourts, openingHours as ntcOpeningHours, type SportType, type BookingSubSlot, type Booking, type BookingStatus } from "@/lib/bookings/mockBookings";
 import { logActivity } from "@/lib/server/auditLog";
 import {
     type PublicAvailabilityResult,
@@ -1404,13 +1404,17 @@ export async function deleteBookingAction(id: string, deleteEntireSeries = false
                 }
             }
 
+            const isFullDayEventGroup = isCallerAdmin && Boolean(notesObj.isFullDayEventBlock);
             let seriesQuery = db
                 .from("bookings")
                 .select("id, user_id, notes, start_at, status")
                 .eq("tenant_id", TENANT_ID)
                 .neq("status", "cancelled")
-                .ilike("notes", `%${targetRecurringGroupId}%`)
-                .gte("start_at", booking.start_at);
+                .ilike("notes", `%${targetRecurringGroupId}%`);
+
+            if (!isFullDayEventGroup) {
+                seriesQuery = seriesQuery.gte("start_at", booking.start_at);
+            }
 
             if (!isCallerAdmin) {
                 seriesQuery = seriesQuery.eq("user_id", caller.userId);
@@ -1495,7 +1499,7 @@ export async function deleteBookingAction(id: string, deleteEntireSeries = false
             revalidatePath("/bookings");
             revalidatePath("/newbookings");
             revalidatePath("/dashboard/newbookings");
-            return { success: true, deletedCount: matchingIds.length, cancelledSeries: true };
+            return { success: true, deletedCount: matchingIds.length, cancelledSeries: true, cancelledEntireGroup: isFullDayEventGroup };
         }
 
         if (!isCallerAdmin) {
@@ -2617,5 +2621,470 @@ export async function fetchMyRolePolicyAction(): Promise<{
     } catch (e) {
         console.error("[fetchMyRolePolicyAction] Unexpected error:", e);
         return { success: false, rolePolicy: null };
+    }
+}
+
+export type FullDayBlockConflictItem = {
+    id: string;
+    courtId: string;
+    courtLabel: string;
+    customerName: string;
+    start: string;
+    end: string;
+    status: string;
+    priceEur: number;
+    isInternalBlock: boolean;
+};
+
+export type CreateFullDayBlockPayload = {
+    startDate: string; // YYYY-MM-DD (Europe/Bratislava)
+    endDate?: string;  // YYYY-MM-DD (Europe/Bratislava)
+    sports: SportType[];
+    eventTitle: string;
+    adminBlockType?: string;
+    conflictResolution?: "auto" | "block_around" | "cancel_and_refund";
+};
+
+export type CreateFullDayBlockResult =
+    | {
+        success: true;
+        recurringGroupId: string;
+        createdCount: number;
+        cancelledConflictsCount: number;
+        totalRefundedEur: number;
+        cancelledBookingIds: string[];
+        bookings: Booking[];
+    }
+    | {
+        success: false;
+        code?: "UNAUTHORIZED" | "INVALID_INPUT" | "CONFLICTS_FOUND" | "NO_FREE_SLOTS" | "DB_ERROR";
+        error: string;
+        conflicts?: FullDayBlockConflictItem[];
+    };
+
+const ALLOWED_BLOCK_SPORTS: SportType[] = ["badminton", "squash", "tennis", "tennis-clay"];
+
+function getCourtDayWindow(courtId: string, dayStr: string): { startIso: string; endIso: string } {
+    if (courtId === "tennis-clay-10" || courtId === "tennis-clay-11") {
+        return {
+            startIso: createBratislavaIso(dayStr, 8, 0),
+            endIso: createBratislavaIso(dayStr, 16, 30),
+        };
+    }
+    return {
+        startIso: createBratislavaIso(dayStr, ntcOpeningHours.startHour, 0),
+        endIso: createBratislavaIso(dayStr, ntcOpeningHours.endHour, 0),
+    };
+}
+
+function enumerateDateKeysInclusive(startDate: string, endDate: string): string[] | null {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(endDate)) {
+        return null;
+    }
+    const startUtc = new Date(`${startDate}T12:00:00Z`);
+    const endUtc = new Date(`${endDate}T12:00:00Z`);
+    if (!Number.isFinite(startUtc.getTime()) || !Number.isFinite(endUtc.getTime()) || endUtc.getTime() < startUtc.getTime()) {
+        return null;
+    }
+    const diffDays = Math.round((endUtc.getTime() - startUtc.getTime()) / (24 * 60 * 60 * 1000));
+    if (diffDays < 0 || diffDays > 13) {
+        return null;
+    }
+    const days: string[] = [];
+    const cursor = new Date(startUtc);
+    for (let i = 0; i <= diffDays; i++) {
+        days.push(cursor.toISOString().slice(0, 10));
+        cursor.setUTCDate(cursor.getUTCDate() + 1);
+    }
+    return days;
+}
+
+export async function createFullDayBlockAction(
+    payload: CreateFullDayBlockPayload
+): Promise<CreateFullDayBlockResult> {
+    try {
+        const authResult = await getVerifiedBookingCaller();
+        if (!authResult.ok || authResult.caller.role !== "admin") {
+            return {
+                success: false,
+                code: "UNAUTHORIZED",
+                error: "Celodennú blokáciu priestorov môže vykonať iba administrátor.",
+            };
+        }
+
+        const { caller } = authResult;
+        const startDate = typeof payload.startDate === "string" ? payload.startDate.trim() : "";
+        const endDate = typeof payload.endDate === "string" && payload.endDate.trim() ? payload.endDate.trim() : startDate;
+
+        const dateKeys = enumerateDateKeysInclusive(startDate, endDate);
+        if (!dateKeys || dateKeys.length === 0) {
+            return {
+                success: false,
+                code: "INVALID_INPUT",
+                error: "Neplatný rozsah dátumov. Naraz je možné zablokovať 1 až 14 dní.",
+            };
+        }
+
+        const selectedSports = Array.isArray(payload.sports)
+            ? Array.from(new Set(payload.sports.filter((s): s is SportType => ALLOWED_BLOCK_SPORTS.includes(s))))
+            : [];
+        if (selectedSports.length === 0) {
+            return {
+                success: false,
+                code: "INVALID_INPUT",
+                error: "Vyberte aspoň jeden šport / priestor na zablokovanie.",
+            };
+        }
+
+        const targetCourts = ntcCourts.filter((c) => selectedSports.includes(c.sport));
+        if (targetCourts.length === 0) {
+            return {
+                success: false,
+                code: "INVALID_INPUT",
+                error: "Pre vybrané športy sa nenašli žiadne kurty.",
+            };
+        }
+
+        const effectiveBlockType = (payload.adminBlockType || "").trim().slice(0, 80) || "Rezervácia Admin";
+        const cleanEventTitle = (payload.eventTitle || "").trim().slice(0, 120) || effectiveBlockType;
+        const mode = payload.conflictResolution || "auto";
+        if (!["auto", "block_around", "cancel_and_refund"].includes(mode)) {
+            return {
+                success: false,
+                code: "INVALID_INPUT",
+                error: "Neplatný režim riešenia kolízií.",
+            };
+        }
+
+        const rangeStartIso = new Date(new Date(createBratislavaIso(dateKeys[0], 0, 0)).getTime() - 12 * 60 * 60 * 1000).toISOString();
+        const rangeEndIso = new Date(new Date(createBratislavaIso(dateKeys[dateKeys.length - 1], 23, 59)).getTime() + 12 * 60 * 60 * 1000).toISOString();
+
+        const serviceDb = getCoreServiceDb();
+        const { data: existingRows, error: fetchErr } = await serviceDb
+            .from("bookings")
+            .select("id, court_id, customer_name, start_at, end_at, status, price_eur, notes")
+            .eq("tenant_id", TENANT_ID)
+            .neq("status", "cancelled")
+            .gt("end_at", rangeStartIso)
+            .lt("start_at", rangeEndIso);
+
+        if (fetchErr) {
+            console.error("[createFullDayBlockAction] DB lookup failed:", fetchErr);
+            return {
+                success: false,
+                code: "DB_ERROR",
+                error: "Nepodarilo sa skontrolovať existujúce rezervácie v zvolenom dni.",
+            };
+        }
+
+        const targetCourtSet = new Set(targetCourts.map((c) => c.id));
+        const courtMetaMap = new Map(targetCourts.map((c) => [c.id, c]));
+
+        type ParsedExisting = {
+            id: string;
+            courtId: string;
+            customerName: string;
+            startIso: string;
+            endIso: string;
+            startMs: number;
+            endMs: number;
+            status: string;
+            priceEur: number;
+            isInternalBlock: boolean;
+        };
+
+        const parsedExisting: ParsedExisting[] = [];
+        for (const row of existingRows || []) {
+            let notesObj: Record<string, unknown> = {};
+            try {
+                const parsed = typeof row.notes === "string" ? JSON.parse(row.notes) : (row.notes || {});
+                if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+                    notesObj = parsed as Record<string, unknown>;
+                }
+            } catch {
+                notesObj = {};
+            }
+            const resolvedCourtId = (typeof row.court_id === "string" && row.court_id.trim())
+                ? row.court_id.trim()
+                : (typeof notesObj.courtId === "string" ? notesObj.courtId.trim() : "");
+            if (!resolvedCourtId || !targetCourtSet.has(resolvedCourtId)) continue;
+
+            const sMs = Date.parse(row.start_at);
+            const eMs = Date.parse(row.end_at);
+            if (!Number.isFinite(sMs) || !Number.isFinite(eMs) || eMs <= sMs) continue;
+
+            parsedExisting.push({
+                id: row.id,
+                courtId: resolvedCourtId,
+                customerName: (typeof row.customer_name === "string" && row.customer_name.trim())
+                    ? row.customer_name.trim()
+                    : (typeof notesObj.adminBlockType === "string" ? notesObj.adminBlockType : "Rezervácia"),
+                startIso: row.start_at,
+                endIso: row.end_at,
+                startMs: sMs,
+                endMs: eMs,
+                status: row.status || "confirmed",
+                priceEur: Number(row.price_eur || 0),
+                isInternalBlock: row.status === "blocked" || notesObj.source === "admin",
+            });
+        }
+
+        // Nájdeme všetky kolízie s cieľovými dennými oknami
+        const conflictMap = new Map<string, ParsedExisting>();
+        for (const dayStr of dateKeys) {
+            for (const court of targetCourts) {
+                const win = getCourtDayWindow(court.id, dayStr);
+                const winStartMs = Date.parse(win.startIso);
+                const winEndMs = Date.parse(win.endIso);
+                for (const ex of parsedExisting) {
+                    if (ex.courtId !== court.id) continue;
+                    if (ex.startMs < winEndMs && ex.endMs > winStartMs) {
+                        conflictMap.set(ex.id, ex);
+                    }
+                }
+            }
+        }
+
+        const conflictsList = Array.from(conflictMap.values()).sort((a, b) => a.startMs - b.startMs);
+
+        if (conflictsList.length > 0 && mode === "auto") {
+            const formattedConflicts: FullDayBlockConflictItem[] = conflictsList.map((c) => {
+                const meta = courtMetaMap.get(c.courtId);
+                const sportPrefix =
+                    meta?.sport === "badminton"
+                        ? "Bedminton"
+                        : meta?.sport === "squash"
+                            ? "Squash"
+                            : meta?.sport === "tennis-clay"
+                                ? "Antuka"
+                                : "Tenis";
+                const courtLabel = meta ? `${sportPrefix} ${meta.name}` : c.courtId;
+                return {
+                    id: c.id,
+                    courtId: c.courtId,
+                    courtLabel,
+                    customerName: c.customerName,
+                    start: c.startIso,
+                    end: c.endIso,
+                    status: c.status,
+                    priceEur: c.priceEur,
+                    isInternalBlock: c.isInternalBlock,
+                };
+            });
+
+            return {
+                success: false,
+                code: "CONFLICTS_FOUND",
+                error: `V zvolenom termíne sa našlo ${formattedConflicts.length} existujúcich rezervácií alebo blokácií. Vyberte, ako s nimi naložiť.`,
+                conflicts: formattedConflicts,
+            };
+        }
+
+        let totalRefundedEur = 0;
+        const cancelledBookingIds: string[] = [];
+
+        if (conflictsList.length > 0 && mode === "cancel_and_refund") {
+            for (const conf of conflictsList) {
+                let refundedThis = false;
+                const { data: refundData, error: refundErr } = await serviceDb.rpc("wallet_refund_ntc_booking", {
+                    p_booking_id: conf.id,
+                });
+                if (!refundErr && refundData?.[0] && refundData[0].refunded) {
+                    refundedThis = true;
+                    totalRefundedEur = Math.round((totalRefundedEur + Number(refundData[0].refunded_eur || 0)) * 100) / 100;
+                }
+                if (!refundedThis) {
+                    const { error: cancelErr } = await serviceDb
+                        .from("bookings")
+                        .update({ status: "cancelled" })
+                        .eq("id", conf.id)
+                        .eq("tenant_id", TENANT_ID);
+                    if (cancelErr) {
+                        console.error("[createFullDayBlockAction] Cancel conflict failed:", cancelErr);
+                        return {
+                            success: false,
+                            code: "DB_ERROR",
+                            error: "Nepodarilo sa zrušiť všetky kolidujúce rezervácie.",
+                        };
+                    }
+                }
+                cancelledBookingIds.push(conf.id);
+            }
+        }
+
+        const cancelledSet = new Set(cancelledBookingIds);
+        const remainingConflicts = conflictsList.filter((c) => !cancelledSet.has(c.id));
+
+        type SegmentToCreate = {
+            courtId: string;
+            sport: SportType;
+            startIso: string;
+            endIso: string;
+        };
+
+        const segmentsToCreate: SegmentToCreate[] = [];
+
+        for (const dayStr of dateKeys) {
+            for (const court of targetCourts) {
+                const win = getCourtDayWindow(court.id, dayStr);
+                const winStartMs = Date.parse(win.startIso);
+                const winEndMs = Date.parse(win.endIso);
+
+                let freeSegments: Array<{ startMs: number; endMs: number }> = [
+                    { startMs: winStartMs, endMs: winEndMs },
+                ];
+
+                if (remainingConflicts.length > 0) {
+                    const courtDayConflicts = remainingConflicts.filter(
+                        (c) => c.courtId === court.id && c.startMs < winEndMs && c.endMs > winStartMs
+                    );
+                    for (const conf of courtDayConflicts) {
+                        const nextSegs: Array<{ startMs: number; endMs: number }> = [];
+                        for (const seg of freeSegments) {
+                            if (conf.endMs <= seg.startMs || conf.startMs >= seg.endMs) {
+                                nextSegs.push(seg);
+                                continue;
+                            }
+                            if (conf.startMs > seg.startMs) {
+                                nextSegs.push({ startMs: seg.startMs, endMs: conf.startMs });
+                            }
+                            if (conf.endMs < seg.endMs) {
+                                nextSegs.push({ startMs: conf.endMs, endMs: seg.endMs });
+                            }
+                        }
+                        freeSegments = nextSegs;
+                    }
+                }
+
+                for (const seg of freeSegments) {
+                    if (seg.endMs - seg.startMs >= 30 * 60 * 1000) {
+                        segmentsToCreate.push({
+                            courtId: court.id,
+                            sport: court.sport,
+                            startIso: new Date(seg.startMs).toISOString(),
+                            endIso: new Date(seg.endMs).toISOString(),
+                        });
+                    }
+                }
+            }
+        }
+
+        if (segmentsToCreate.length === 0) {
+            return {
+                success: false,
+                code: "NO_FREE_SLOTS",
+                error: "Všetky vybrané priestory sú v zvolenom termíne už plne obsadené.",
+            };
+        }
+
+        const recurringGroupId = `rec_${crypto.randomUUID()}`;
+
+        const rowsToInsert = segmentsToCreate.map((seg) => ({
+            tenant_id: TENANT_ID,
+            court_id: seg.courtId,
+            sport: seg.sport,
+            customer_name: cleanEventTitle,
+            customer_phone: null,
+            start_at: seg.startIso,
+            end_at: seg.endIso,
+            status: "blocked" as const,
+            notes: JSON.stringify({
+                courtId: seg.courtId,
+                source: "admin",
+                notes: cleanEventTitle,
+                adminBlockType: effectiveBlockType,
+                recurringGroupId,
+                isFullDayEventBlock: true,
+            }),
+            user_id: caller.userId,
+            price_eur: 0.00,
+        }));
+
+        const { data: insertedRows, error: insertErr } = await serviceDb
+            .from("bookings")
+            .insert(rowsToInsert)
+            .select("id, court_id, start_at, end_at, status");
+
+        if (insertErr) {
+            console.error("[createFullDayBlockAction] Insert failed:", insertErr);
+            return {
+                success: false,
+                code: "DB_ERROR",
+                error: "Celodennú blokáciu sa nepodarilo uložiť do databázy.",
+            };
+        }
+
+        await logActivity({
+            action: "booking.full_day_block",
+            category: "bookings",
+            entityType: "booking_series",
+            entityId: recurringGroupId,
+            entityName: `Celodenná blokácia: ${cleanEventTitle} (${startDate === endDate ? startDate : `${startDate} – ${endDate}`})`,
+            description: `Zablokovaných ${segmentsToCreate.length} blokov kurtov pre akciu „${cleanEventTitle}“ (${startDate === endDate ? startDate : `${startDate} až ${endDate}`})${cancelledBookingIds.length > 0 ? `, zrušených kolízií: ${cancelledBookingIds.length} (vrátený kredit: ${totalRefundedEur.toFixed(2)} €)` : ""}`,
+            changes: {
+                before: { existingConflictsCount: conflictsList.length },
+                after: {
+                    recurringGroupId,
+                    startDate,
+                    endDate,
+                    sports: selectedSports,
+                    createdCount: segmentsToCreate.length,
+                    cancelledConflictsCount: cancelledBookingIds.length,
+                    totalRefundedEur,
+                },
+            },
+            metadata: {
+                recurringGroupId,
+                startDate,
+                endDate,
+                sports: selectedSports,
+                eventTitle: cleanEventTitle,
+                adminBlockType: effectiveBlockType,
+                conflictResolution: mode,
+                createdCount: segmentsToCreate.length,
+                cancelledConflictsCount: cancelledBookingIds.length,
+                totalRefundedEur,
+            },
+            level: cancelledBookingIds.length > 0 ? "warning" : "info",
+        });
+
+        revalidatePath("/bookings");
+        revalidatePath("/newbookings");
+        revalidatePath("/dashboard/newbookings");
+
+        const mappedBookings: Booking[] = (insertedRows || []).map((row, idx) => {
+            const cId = row.court_id || segmentsToCreate[idx]?.courtId || "badminton-1";
+            return {
+                id: row.id,
+                courtId: cId,
+                title: cleanEventTitle,
+                customerName: cleanEventTitle,
+                start: row.start_at,
+                end: row.end_at,
+                status: "blocked",
+                source: "admin",
+                user_id: caller.userId,
+                priceEur: 0,
+                recurringGroupId,
+                adminBlockType: effectiveBlockType,
+            };
+        });
+
+        return {
+            success: true,
+            recurringGroupId,
+            createdCount: mappedBookings.length,
+            cancelledConflictsCount: cancelledBookingIds.length,
+            totalRefundedEur,
+            cancelledBookingIds,
+            bookings: mappedBookings,
+        };
+    } catch (e: any) {
+        console.error("[createFullDayBlockAction] Unexpected error:", e);
+        return {
+            success: false,
+            code: "DB_ERROR",
+            error: "Nastala neočakávaná chyba pri vytváraní celodennej blokácie.",
+        };
     }
 }
