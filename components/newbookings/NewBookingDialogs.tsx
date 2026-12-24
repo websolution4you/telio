@@ -763,49 +763,12 @@ export function CreateBookingDialog(props: CreateDialogProps) {
             )}
           </div>
 
-          <button
-            type="submit"
-            disabled={props.loading || isInsufficientCredit}
-            className={`mt-2 w-full rounded-xl px-4 py-3 text-xs font-bold transition sm:px-5 sm:py-3.5 sm:text-sm ${isInsufficientCredit
-                ? "border border-red-200 bg-red-50/90 text-red-700 cursor-not-allowed"
-                : props.isRecurring
-                  ? "bg-indigo-600 text-white shadow-xs hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
-                  : props.isAdmin || props.isNtcTeam
-                    ? "bg-slate-950 text-white shadow-xs hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
-                    : "bg-emerald-600 text-white shadow-xs hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
-              }`}
-          >
-            {props.loading
-              ? "Ukladanie..."
-              : isInsufficientCredit
-                ? `Nedostatočný kredit (${(props.walletBalance ?? 0).toFixed(2)} € / ${pricing.formattedPrice})`
-                : props.isRecurring
-                  ? `Vytvoriť opakovanú sériu (${occurrencesCount} ${occurrencesCount === 1 ? "termín" : occurrencesCount < 5 ? "termíny" : "termínov"})`
-                  : props.isAdmin
-                    ? `Rezervovať (${selectedOption.name})`
-                    : props.isNtcTeam
-                      ? "Rezervovať (NTC Tím)"
-                      : "Vytvoriť rezerváciu"}
-          </button>
+          {isInsufficientCredit && props.onTopUp ? (
+            <div className="pt-1 space-y-2">
+              <p className="text-center text-xs font-semibold text-red-600">
+                Nedostatočný kredit ({(props.walletBalance ?? 0).toFixed(2)} € / {pricing.formattedPrice})
+              </p>
 
-          {isInsufficientCredit && props.onTopUp && (
-            <div className="mt-2.5 rounded-2xl border border-slate-200 bg-slate-50 p-3 shadow-2xs">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white text-slate-700 ring-1 ring-slate-200/90">
-                  <Coins className="h-4 w-4" />
-                </div>
-                <div className="min-w-0 text-xs">
-                  <h4 className="font-bold text-slate-900 leading-tight">Nedostatočný zostatok v peňaženke</h4>
-                  <div className="text-[11px] text-slate-500 mt-0.5">
-                    Aktuálny kredit: <b className="text-slate-900">{(props.walletBalance ?? 0).toFixed(2)} €</b> ·{" "}
-                    <span className="text-red-600 font-medium">
-                      Chýba: <b className="font-bold">{missingEur.toFixed(2)} €</b>
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Hlavná predvolená akcia: dobiť presnú chýbajúcu sumu a automaticky vykonať rezerváciu */}
               <button
                 type="button"
                 disabled={props.topUpLoading !== null}
@@ -813,8 +776,7 @@ export function CreateBookingDialog(props: CreateDialogProps) {
                   setClickedTopUpKey("auto_book");
                   void props.onTopUp!(missingEur, "cardpay", { autoBook: true });
                 }}
-                className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl bg-slate-950 px-3.5 py-2.5 text-xs font-bold text-white shadow-2xs transition hover:bg-slate-800 active:scale-[0.99] disabled:opacity-50 cursor-pointer"
-                title={`Dobiť presne ${missingEur.toFixed(2)} € a po úhrade automaticky rezervovať tento termín`}
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-950 px-4 py-3 text-xs font-bold text-white shadow-xs transition hover:bg-slate-800 active:scale-[0.99] disabled:opacity-50 cursor-pointer sm:py-3.5 sm:text-sm"
               >
                 {props.topUpLoading !== null && clickedTopUpKey === "auto_book" ? (
                   <>
@@ -823,14 +785,13 @@ export function CreateBookingDialog(props: CreateDialogProps) {
                   </>
                 ) : (
                   <>
-                    <CreditCard className="h-3.5 w-3.5" />
+                    <CreditCard className="h-4 w-4" />
                     <span>Dobiť {missingEur.toFixed(2)} € a rezervovať</span>
                   </>
                 )}
               </button>
 
-              {/* Ostatné možnosti: iba dobitie kreditu s návratom na kalendár */}
-              <div className="mt-2 grid grid-cols-4 gap-1.5">
+              <div className="grid grid-cols-4 gap-1.5">
                 {[10, 20, 50].map((amount) => {
                   const key = `only_${amount}`;
                   return (
@@ -842,8 +803,7 @@ export function CreateBookingDialog(props: CreateDialogProps) {
                         setClickedTopUpKey(key);
                         void props.onTopUp!(amount, "cardpay", { autoBook: false });
                       }}
-                      className="flex items-center justify-center rounded-xl border border-slate-200 bg-white px-2 py-2 text-xs font-bold text-slate-800 shadow-2xs transition hover:bg-slate-100 active:scale-95 disabled:opacity-50 cursor-pointer"
-                      title={`Iba dobiť kredit o ${amount} €`}
+                      className="flex items-center justify-center rounded-xl border border-slate-200 bg-white px-2 py-2 text-xs font-bold text-slate-800 shadow-2xs transition hover:bg-slate-100 active:scale-95 disabled:opacity-50 cursor-pointer whitespace-nowrap"
                     >
                       {props.topUpLoading !== null && clickedTopUpKey === key ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -858,82 +818,102 @@ export function CreateBookingDialog(props: CreateDialogProps) {
                   type="button"
                   disabled={props.topUpLoading !== null}
                   onClick={() => setShowCustomTopUp((v) => !v)}
-                  className={`flex items-center justify-center rounded-xl border px-2 py-2 text-[11px] sm:text-xs font-semibold shadow-2xs transition active:scale-95 cursor-pointer ${
+                  className={`flex items-center justify-center rounded-xl border px-1.5 py-2 text-[11px] sm:text-xs font-semibold shadow-2xs transition active:scale-95 cursor-pointer whitespace-nowrap ${
                     showCustomTopUp
                       ? "border-slate-400 bg-slate-200/70 text-slate-900"
                       : "border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
                   }`}
-                  title="Zadať vlastnú sumu na dobitie kreditu"
                 >
-                  Iná suma...
+                  Iná suma
                 </button>
               </div>
 
               {showCustomTopUp && (
-                <div className="mt-2.5 pt-2.5 border-t border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <span className="text-[11px] font-semibold text-slate-700">
-                    Iba dobiť vlastnú sumu (min. 0,50 €):
-                  </span>
-                  <div className="flex items-center gap-1.5">
-                    <div className="relative w-28">
-                      <input
-                        type="number"
-                        min="0.5"
-                        max="1000"
-                        step="0.5"
-                        placeholder="Suma"
-                        value={customTopUpInput}
-                        onChange={(e) => {
-                          setCustomTopUpInput(e.target.value);
-                          setCustomTopUpError(null);
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") {
-                            e.preventDefault();
-                            const parsed = parseFloat(customTopUpInput.trim().replace(",", "."));
-                            if (isNaN(parsed) || parsed < 0.5) {
-                              setCustomTopUpError("Min. 0,50 €");
-                              return;
-                            }
-                            setClickedTopUpKey("custom");
-                            void props.onTopUp!(Math.round(parsed * 100) / 100, "cardpay", { autoBook: false });
-                          }
-                        }}
-                        className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 pr-6 text-xs font-bold text-slate-900 outline-none focus:border-slate-900"
-                      />
-                      <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs font-extrabold text-slate-400">
-                        €
-                      </span>
-                    </div>
-                    <button
-                      type="button"
-                      disabled={props.topUpLoading !== null || !customTopUpInput.trim()}
-                      onClick={() => {
-                        const parsed = parseFloat(customTopUpInput.trim().replace(",", "."));
-                        if (isNaN(parsed) || parsed < 0.5) {
-                          setCustomTopUpError("Min. 0,50 €");
-                          return;
-                        }
-                        setClickedTopUpKey("custom");
-                        void props.onTopUp!(Math.round(parsed * 100) / 100, "cardpay", { autoBook: false });
+                <div className="pt-1 flex items-center justify-end gap-1.5">
+                  <div className="relative flex-1 sm:flex-initial sm:w-32">
+                    <input
+                      type="number"
+                      min="0.5"
+                      max="1000"
+                      step="0.5"
+                      placeholder="Suma (min. 0,50)"
+                      value={customTopUpInput}
+                      onChange={(e) => {
+                        setCustomTopUpInput(e.target.value);
+                        setCustomTopUpError(null);
                       }}
-                      className="rounded-xl bg-slate-950 px-3 py-1.5 text-xs font-bold text-white shadow-2xs transition hover:bg-slate-800 active:scale-95 disabled:opacity-50 cursor-pointer"
-                    >
-                      {props.topUpLoading !== null && clickedTopUpKey === "custom" ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        "Dobiť"
-                      )}
-                    </button>
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          const parsed = parseFloat(customTopUpInput.trim().replace(",", "."));
+                          if (isNaN(parsed) || parsed < 0.5) {
+                            setCustomTopUpError("Min. 0,50 €");
+                            return;
+                          }
+                          setClickedTopUpKey("custom");
+                          void props.onTopUp!(Math.round(parsed * 100) / 100, "cardpay", { autoBook: false });
+                        }
+                      }}
+                      className="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 pr-6 text-xs font-bold text-slate-900 outline-none focus:border-slate-900"
+                    />
+                    <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs font-extrabold text-slate-400">
+                      €
+                    </span>
                   </div>
+                  <button
+                    type="button"
+                    disabled={props.topUpLoading !== null || !customTopUpInput.trim()}
+                    onClick={() => {
+                      const parsed = parseFloat(customTopUpInput.trim().replace(",", "."));
+                      if (isNaN(parsed) || parsed < 0.5) {
+                        setCustomTopUpError("Min. 0,50 €");
+                        return;
+                      }
+                      setClickedTopUpKey("custom");
+                      void props.onTopUp!(Math.round(parsed * 100) / 100, "cardpay", { autoBook: false });
+                    }}
+                    className="rounded-xl bg-slate-950 px-3.5 py-1.5 text-xs font-bold text-white shadow-2xs transition hover:bg-slate-800 active:scale-95 disabled:opacity-50 cursor-pointer"
+                  >
+                    {props.topUpLoading !== null && clickedTopUpKey === "custom" ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      "Dobiť"
+                    )}
+                  </button>
                 </div>
               )}
               {customTopUpError && (
-                <p className="mt-1 text-[11px] font-semibold text-red-600">
+                <p className="text-right text-[11px] font-semibold text-red-600">
                   {customTopUpError}
                 </p>
               )}
             </div>
+          ) : (
+            <button
+              type="submit"
+              disabled={props.loading || isInsufficientCredit}
+              className={`mt-2 w-full rounded-xl px-4 py-3 text-xs font-bold transition sm:px-5 sm:py-3.5 sm:text-sm ${
+                isInsufficientCredit
+                  ? "border border-red-200 bg-red-50/90 text-red-700 cursor-not-allowed"
+                  : props.isRecurring
+                    ? "bg-indigo-600 text-white shadow-xs hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
+                    : props.isAdmin || props.isNtcTeam
+                      ? "bg-slate-950 text-white shadow-xs hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+                      : "bg-emerald-600 text-white shadow-xs hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
+              }`}
+            >
+              {props.loading
+                ? "Ukladanie..."
+                : isInsufficientCredit
+                  ? `Nedostatočný kredit (${(props.walletBalance ?? 0).toFixed(2)} € / ${pricing.formattedPrice})`
+                  : props.isRecurring
+                    ? `Vytvoriť opakovanú sériu (${occurrencesCount} ${occurrencesCount === 1 ? "termín" : occurrencesCount < 5 ? "termíny" : "termínov"})`
+                    : props.isAdmin
+                      ? `Rezervovať (${selectedOption.name})`
+                      : props.isNtcTeam
+                        ? "Rezervovať (NTC Tím)"
+                        : "Vytvoriť rezerváciu"}
+            </button>
           )}
         </form>
       </div>
