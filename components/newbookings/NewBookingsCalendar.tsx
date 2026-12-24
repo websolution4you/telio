@@ -58,33 +58,33 @@ type Slot = { courtId: string; date: Date; hour: number };
 
 type PendingTopUpContext =
   | {
-    mode: "auto_book";
-    userId?: string;
-    savedAt: number;
-    operationId: string;
-    courtId: string;
-    sport?: SportType;
-    date: string;
-    hour: number;
-    duration: number;
-    phone?: string;
-    title?: string;
-    multisportCardsCount?: 0 | 1 | 2;
-    isRecurring?: boolean;
-    repeatFrequency?: "daily" | "weekly" | "monthly" | "yearly";
-    frequencyWeeks?: number;
-    daysOfWeek?: number[];
-    untilDate?: string;
-    repeatWeeks?: number;
-    clientPlayerName?: string;
-  }
+      mode: "auto_book";
+      userId?: string;
+      savedAt: number;
+      operationId: string;
+      courtId: string;
+      sport?: SportType;
+      date: string;
+      hour: number;
+      duration: number;
+      phone?: string;
+      title?: string;
+      multisportCardsCount?: 0 | 1 | 2;
+      isRecurring?: boolean;
+      repeatFrequency?: "daily" | "weekly" | "monthly" | "yearly";
+      frequencyWeeks?: number;
+      daysOfWeek?: number[];
+      untilDate?: string;
+      repeatWeeks?: number;
+      clientPlayerName?: string;
+    }
   | {
-    mode: "topup_only";
-    userId?: string;
-    savedAt: number;
-    sport?: SportType;
-    date?: string;
-  };
+      mode: "topup_only";
+      userId?: string;
+      savedAt: number;
+      sport?: SportType;
+      date?: string;
+    };
 
 const PENDING_TOPUP_STORAGE_KEY = "ntc_pending_booking_after_topup";
 
@@ -92,10 +92,10 @@ function clearPendingTopUpStorage() {
   if (typeof window === "undefined") return;
   try {
     sessionStorage.removeItem(PENDING_TOPUP_STORAGE_KEY);
-  } catch { }
+  } catch {}
   try {
     localStorage.removeItem(PENDING_TOPUP_STORAGE_KEY);
-  } catch { }
+  } catch {}
 }
 
 function savePendingTopUpContext(ctx: PendingTopUpContext) {
@@ -103,10 +103,10 @@ function savePendingTopUpContext(ctx: PendingTopUpContext) {
   const serialized = JSON.stringify(ctx);
   try {
     sessionStorage.setItem(PENDING_TOPUP_STORAGE_KEY, serialized);
-  } catch { }
+  } catch {}
   try {
     localStorage.setItem(PENDING_TOPUP_STORAGE_KEY, serialized);
-  } catch { }
+  } catch {}
 }
 
 function consumePendingTopUpContext(): PendingTopUpContext | null {
@@ -114,11 +114,11 @@ function consumePendingTopUpContext(): PendingTopUpContext | null {
   let raw: string | null = null;
   try {
     raw = sessionStorage.getItem(PENDING_TOPUP_STORAGE_KEY);
-  } catch { }
+  } catch {}
   if (!raw) {
     try {
       raw = localStorage.getItem(PENDING_TOPUP_STORAGE_KEY);
-    } catch { }
+    } catch {}
   }
   clearPendingTopUpStorage();
   if (!raw) return null;
@@ -255,14 +255,15 @@ function DatePicker({
                 disabled={!allowed}
                 onClick={() => onSelect(day)}
                 title={isPreviewOnlyDay ? `Náhľad obsadenosti (rezervácia možná max. ${formatHorizonDaysSk(horizonDays)} vopred)` : undefined}
-                className={`aspect-square rounded-xl text-sm font-semibold transition ${selected
+                className={`aspect-square rounded-xl text-sm font-semibold transition ${
+                  selected
                     ? "bg-slate-950 text-white shadow-md"
                     : !allowed
                       ? "cursor-not-allowed bg-slate-50/70 text-slate-300 line-through decoration-slate-300"
                       : isPreviewOnlyDay
                         ? "cursor-pointer text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                         : "cursor-pointer text-slate-800 hover:bg-emerald-50 hover:text-emerald-700"
-                  } ${outsideMonth && allowed && !selected ? "opacity-55" : ""}`}
+                } ${outsideMonth && allowed && !selected ? "opacity-55" : ""}`}
                 aria-label={new Intl.DateTimeFormat("sk-SK", { day: "numeric", month: "long", year: "numeric" }).format(day)}
               >
                 {day.getDate()}
@@ -796,7 +797,7 @@ export default function NewBookingsCalendar({
   }, [notice]);
 
   const postTopUpHandlerRef = useRef<(creditedAmount?: number | null, freshBalance?: number | null) => Promise<void>>(
-    async () => { }
+    async () => {}
   );
   const paymentReturnHandledRef = useRef(false);
 
@@ -2149,7 +2150,8 @@ export default function NewBookingsCalendar({
         }
         if (!recRes.success || !recRes.bookings?.length) {
           setNotice(
-            `Váš kredit bol úspešne navýšený, ale opakovanú rezerváciu sa nepodarilo dokončiť: ${recRes.error || "skúste prosím vybrať termín znova"
+            `Váš kredit bol úspešne navýšený, ale opakovanú rezerváciu sa nepodarilo dokončiť: ${
+              recRes.error || "skúste prosím vybrať termín znova"
             }.`
           );
           return;
@@ -2185,7 +2187,8 @@ export default function NewBookingsCalendar({
           setWalletBalance(freshW.balanceEur);
         }
         setNotice(
-          `Váš kredit bol úspešne navýšený, ale vybraný termín sa medzitým nepodarilo rezervovať (${result.error || "skúste vybrať iný voľný termín"
+          `Váš kredit bol úspešne navýšený, ale vybraný termín sa medzitým nepodarilo rezervovať (${
+            result.error || "skúste vybrať iný voľný termín"
           }).`
         );
         return;
@@ -2289,35 +2292,35 @@ export default function NewBookingsCalendar({
     const pendingCtx: PendingTopUpContext =
       shouldAutoBook && activeSlot
         ? {
-          mode: "auto_book",
-          userId: currentUser?.id,
-          savedAt: Date.now(),
-          operationId: crypto.randomUUID(),
-          courtId: activeSlot.courtId,
-          sport,
-          date: activeSlot.date instanceof Date ? activeSlot.date.toISOString() : new Date(activeSlot.date).toISOString(),
-          hour: activeSlot.hour,
-          duration,
-          phone,
-          title,
-          multisportCardsCount,
-          isRecurring: Boolean(isRecurring && canUserMakeRecurring),
-          repeatFrequency,
-          frequencyWeeks,
-          daysOfWeek,
-          untilDate,
-          repeatWeeks,
-          clientPlayerName,
-        }
+            mode: "auto_book",
+            userId: currentUser?.id,
+            savedAt: Date.now(),
+            operationId: crypto.randomUUID(),
+            courtId: activeSlot.courtId,
+            sport,
+            date: activeSlot.date instanceof Date ? activeSlot.date.toISOString() : new Date(activeSlot.date).toISOString(),
+            hour: activeSlot.hour,
+            duration,
+            phone,
+            title,
+            multisportCardsCount,
+            isRecurring: Boolean(isRecurring && canUserMakeRecurring),
+            repeatFrequency,
+            frequencyWeeks,
+            daysOfWeek,
+            untilDate,
+            repeatWeeks,
+            clientPlayerName,
+          }
         : {
-          mode: "topup_only",
-          userId: currentUser?.id,
-          savedAt: Date.now(),
-          sport,
-          date: activeSlot
-            ? (activeSlot.date instanceof Date ? activeSlot.date.toISOString() : new Date(activeSlot.date).toISOString())
-            : date.toISOString(),
-        };
+            mode: "topup_only",
+            userId: currentUser?.id,
+            savedAt: Date.now(),
+            sport,
+            date: activeSlot
+              ? (activeSlot.date instanceof Date ? activeSlot.date.toISOString() : new Date(activeSlot.date).toISOString())
+              : date.toISOString(),
+          };
 
     if ("url" in result && (result as any).url) {
       savePendingTopUpContext(pendingCtx);
@@ -2998,10 +3001,11 @@ export default function NewBookingsCalendar({
         {/* Samostatná ovládacia karta nad kalendárom (tmavomodrá v mobilnej appke, svetlá vo farbách kalendára na mobilnom/desktop webe) */}
         <div
           data-ntc-controls-card="true"
-          className={`relative z-30 mb-3.5 sm:mb-5 rounded-[22px] sm:rounded-3xl p-3.5 sm:p-5 ${isEmbeddedMobileApp
+          className={`relative z-30 mb-3.5 sm:mb-5 rounded-[22px] sm:rounded-3xl p-3.5 sm:p-5 ${
+            isEmbeddedMobileApp
               ? "border border-slate-800/90 bg-gradient-to-br from-[#0B1528] via-[#0F1D36] to-[#132342] text-white shadow-[0_14px_34px_-12px_rgba(7,14,31,0.45)]"
               : "border border-slate-300/85 bg-white text-slate-900 shadow-[0_10px_28px_-10px_rgba(15,23,42,0.10)]"
-            }`}
+          }`}
         >
           {reschedulingBooking && (
             <div className="mb-3 sm:mb-4 rounded-xl sm:rounded-2xl border-2 border-emerald-500 bg-emerald-50/95 p-3 sm:p-4 text-slate-900 shadow-sm">
@@ -3052,34 +3056,39 @@ export default function NewBookingsCalendar({
               onClick={() => setSportMenuOpen((prev) => !prev)}
               aria-haspopup="listbox"
               aria-expanded={sportMenuOpen}
-              className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5 text-left transition active:scale-[0.99] ${isEmbeddedMobileApp
+              className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5 text-left transition active:scale-[0.99] ${
+                isEmbeddedMobileApp
                   ? "border border-white/12 bg-white/[0.07]"
                   : "border border-slate-200/95 bg-[#f1f5f9] hover:border-slate-300"
-                }`}
+              }`}
             >
               <div className="min-w-0">
                 <span
-                  className={`block text-[10px] font-bold uppercase tracking-[0.09em] ${isEmbeddedMobileApp ? "text-slate-400" : "text-slate-500"
-                    }`}
+                  className={`block text-[10px] font-bold uppercase tracking-[0.09em] ${
+                    isEmbeddedMobileApp ? "text-slate-400" : "text-slate-500"
+                  }`}
                 >
                   Vyber šport:
                 </span>
                 <span
-                  className={`mt-0.5 block truncate text-[15px] font-extrabold tracking-tight ${isEmbeddedMobileApp ? "text-white" : "text-slate-800"
-                    }`}
+                  className={`mt-0.5 block truncate text-[15px] font-extrabold tracking-tight ${
+                    isEmbeddedMobileApp ? "text-white" : "text-slate-800"
+                  }`}
                 >
                   {sports.find((s) => s.id === sport)?.label ?? "Bedminton"}
                 </span>
               </div>
               <span
-                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${isEmbeddedMobileApp
+                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
+                  isEmbeddedMobileApp
                     ? "bg-[#84CC16]/15 text-[#84CC16] ring-1 ring-[#84CC16]/30"
                     : "bg-slate-200/85 text-slate-700 ring-1 ring-slate-300/80"
-                  }`}
+                }`}
               >
                 <ChevronDown
-                  className={`h-4 w-4 transition-transform duration-200 ${sportMenuOpen ? "rotate-180" : ""
-                    }`}
+                  className={`h-4 w-4 transition-transform duration-200 ${
+                    sportMenuOpen ? "rotate-180" : ""
+                  }`}
                 />
               </span>
             </button>
@@ -3088,10 +3097,11 @@ export default function NewBookingsCalendar({
               <div
                 role="listbox"
                 aria-label="Vyber šport"
-                className={`absolute left-0 right-0 top-full z-50 mt-2 overflow-hidden rounded-2xl p-1.5 ${isEmbeddedMobileApp
+                className={`absolute left-0 right-0 top-full z-50 mt-2 overflow-hidden rounded-2xl p-1.5 ${
+                  isEmbeddedMobileApp
                     ? "border border-slate-700/90 bg-[#0F1B33] shadow-[0_20px_48px_-10px_rgba(4,10,24,0.65)]"
                     : "border border-slate-200 bg-white shadow-[0_18px_40px_-10px_rgba(15,23,42,0.18)]"
-                  }`}
+                }`}
               >
                 <div className="flex flex-col gap-1">
                   {sports.map((item) => {
@@ -3109,7 +3119,8 @@ export default function NewBookingsCalendar({
                           setSport(item.id);
                           setSportMenuOpen(false);
                         }}
-                        className={`flex w-full items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-left text-sm font-bold transition ${isSelected
+                        className={`flex w-full items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-left text-sm font-bold transition ${
+                          isSelected
                             ? isEmbeddedMobileApp
                               ? "bg-[#84CC16] text-slate-950"
                               : "bg-slate-200/85 text-slate-900 ring-1 ring-slate-300/80"
@@ -3118,13 +3129,14 @@ export default function NewBookingsCalendar({
                               : isEmbeddedMobileApp
                                 ? "cursor-pointer text-slate-100 hover:bg-white/10 active:bg-white/15"
                                 : "cursor-pointer text-slate-700 hover:bg-slate-100 active:bg-slate-200/70"
-                          }`}
+                        }`}
                       >
                         <span>{item.label}</span>
                         {isSelected ? (
                           <Check
-                            className={`h-4 w-4 shrink-0 ${isEmbeddedMobileApp ? "text-slate-950" : "text-slate-700"
-                              }`}
+                            className={`h-4 w-4 shrink-0 ${
+                              isEmbeddedMobileApp ? "text-slate-950" : "text-slate-700"
+                            }`}
                           />
                         ) : isSportLocked ? (
                           <span className="text-[10px] font-semibold text-slate-400">Uzamknuté</span>
@@ -3165,18 +3177,20 @@ export default function NewBookingsCalendar({
           <div className="mt-2.5 flex flex-col gap-2.5 md:mt-4 md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-3 md:border-t md:border-slate-100 md:pt-4">
             {/* Hero date navigator */}
             <div
-              className={`flex w-full items-center justify-between gap-1 rounded-2xl p-1.5 md:order-2 md:w-auto md:flex-initial md:gap-1.5 md:rounded-full md:border-0 md:bg-slate-100/90 md:p-1 ${isEmbeddedMobileApp
+              className={`flex w-full items-center justify-between gap-1 rounded-2xl p-1.5 md:order-2 md:w-auto md:flex-initial md:gap-1.5 md:rounded-full md:border-0 md:bg-slate-100/90 md:p-1 ${
+                isEmbeddedMobileApp
                   ? "border border-white/10 bg-[#070E1F]/70"
                   : "border border-slate-200/95 bg-[#f1f5f9]"
-                }`}
+              }`}
             >
               <button
                 type="button"
                 onClick={() => moveDate(-7)}
-                className={`flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl transition active:scale-95 md:rounded-full md:hover:bg-white md:hover:text-slate-700 ${isEmbeddedMobileApp
+                className={`flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl transition active:scale-95 md:rounded-full md:hover:bg-white md:hover:text-slate-700 ${
+                  isEmbeddedMobileApp
                     ? "text-slate-400 hover:bg-white/10 hover:text-white"
                     : "text-slate-400 hover:bg-white hover:text-slate-700"
-                  }`}
+                }`}
                 aria-label="Predchádzajúci týždeň (-7 dní)"
                 title="Predchádzajúci týždeň (-7 dní)"
               >
@@ -3185,10 +3199,11 @@ export default function NewBookingsCalendar({
               <button
                 type="button"
                 onClick={() => moveDate(-1)}
-                className={`flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl transition active:scale-95 md:rounded-full md:bg-white md:text-slate-700 md:shadow-2xs md:ring-1 md:ring-slate-200/80 md:hover:bg-slate-50 ${isEmbeddedMobileApp
+                className={`flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl transition active:scale-95 md:rounded-full md:bg-white md:text-slate-700 md:shadow-2xs md:ring-1 md:ring-slate-200/80 md:hover:bg-slate-50 ${
+                  isEmbeddedMobileApp
                     ? "bg-white/12 text-white"
                     : "bg-white text-slate-700 shadow-2xs ring-1 ring-slate-200/80 hover:bg-slate-50"
-                  }`}
+                }`}
                 aria-label="Predchádzajúci deň"
                 title="Predchádzajúci deň"
               >
@@ -3197,15 +3212,17 @@ export default function NewBookingsCalendar({
               <button
                 type="button"
                 onClick={() => setDatePickerOpen(true)}
-                className={`flex h-8 min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl px-2 text-center text-[13px] font-extrabold tracking-tight transition md:min-w-[230px] md:flex-initial md:rounded-full md:text-sm md:text-slate-900 md:hover:bg-white/80 ${isEmbeddedMobileApp
+                className={`flex h-8 min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl px-2 text-center text-[13px] font-extrabold tracking-tight transition md:min-w-[230px] md:flex-initial md:rounded-full md:text-sm md:text-slate-900 md:hover:bg-white/80 ${
+                  isEmbeddedMobileApp
                     ? "text-white hover:bg-white/10"
                     : "text-slate-800 hover:bg-white/85"
-                  }`}
+                }`}
                 aria-haspopup="dialog"
               >
                 <CalendarDays
-                  className={`h-4 w-4 shrink-0 md:text-slate-500 ${isEmbeddedMobileApp ? "text-[#84CC16]" : "text-emerald-600"
-                    }`}
+                  className={`h-4 w-4 shrink-0 md:text-slate-500 ${
+                    isEmbeddedMobileApp ? "text-[#84CC16]" : "text-emerald-600"
+                  }`}
                 />
                 <span className="truncate">
                   {viewMode === "week" ? (
@@ -3223,10 +3240,11 @@ export default function NewBookingsCalendar({
               <button
                 type="button"
                 onClick={() => moveDate(1)}
-                className={`flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl transition active:scale-95 md:rounded-full md:bg-white md:text-slate-700 md:shadow-2xs md:ring-1 md:ring-slate-200/80 md:hover:bg-slate-50 ${isEmbeddedMobileApp
+                className={`flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl transition active:scale-95 md:rounded-full md:bg-white md:text-slate-700 md:shadow-2xs md:ring-1 md:ring-slate-200/80 md:hover:bg-slate-50 ${
+                  isEmbeddedMobileApp
                     ? "bg-white/12 text-white"
                     : "bg-white text-slate-700 shadow-2xs ring-1 ring-slate-200/80 hover:bg-slate-50"
-                  }`}
+                }`}
                 aria-label="Nasledujúci deň"
                 title="Nasledujúci deň"
               >
@@ -3235,10 +3253,11 @@ export default function NewBookingsCalendar({
               <button
                 type="button"
                 onClick={() => moveDate(7)}
-                className={`flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl transition active:scale-95 md:rounded-full md:hover:bg-white md:hover:text-slate-700 ${isEmbeddedMobileApp
+                className={`flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl transition active:scale-95 md:rounded-full md:hover:bg-white md:hover:text-slate-700 ${
+                  isEmbeddedMobileApp
                     ? "text-slate-400 hover:bg-white/10 hover:text-white"
                     : "text-slate-400 hover:bg-white hover:text-slate-700"
-                  }`}
+                }`}
                 aria-label="Nasledujúci týždeň (+7 dní)"
                 title="Nasledujúci týždeň (+7 dní)"
               >
@@ -3252,18 +3271,20 @@ export default function NewBookingsCalendar({
                   setDate(new Date());
                   setTimeout(() => scrollToCurrentTime(true), 60);
                 }}
-                className={`shrink-0 cursor-pointer rounded-xl px-4 py-1.5 text-xs font-extrabold transition active:scale-95 md:rounded-full md:border-slate-200 md:bg-white md:py-2 md:text-sm md:font-bold md:text-slate-700 md:shadow-2xs md:hover:border-slate-300 md:hover:bg-slate-50 ${isEmbeddedMobileApp
+                className={`shrink-0 cursor-pointer rounded-xl px-4 py-1.5 text-xs font-extrabold transition active:scale-95 md:rounded-full md:border-slate-200 md:bg-white md:py-2 md:text-sm md:font-bold md:text-slate-700 md:shadow-2xs md:hover:border-slate-300 md:hover:bg-slate-50 ${
+                  isEmbeddedMobileApp
                     ? "border border-[#84CC16]/40 bg-[#84CC16]/12 text-[#A3E635]"
                     : "border border-slate-200/95 bg-[#f1f5f9] text-slate-700 hover:bg-slate-200/75"
-                  }`}
+                }`}
               >
                 Dnes
               </button>
               <div
-                className={`inline-flex rounded-xl p-1 md:rounded-full md:border-0 md:bg-slate-100/90 ${isEmbeddedMobileApp
+                className={`inline-flex rounded-xl p-1 md:rounded-full md:border-0 md:bg-slate-100/90 ${
+                  isEmbeddedMobileApp
                     ? "border border-white/10 bg-[#070E1F]/70"
                     : "border border-slate-200/95 bg-[#f1f5f9]"
-                  }`}
+                }`}
               >
                 <button
                   type="button"
