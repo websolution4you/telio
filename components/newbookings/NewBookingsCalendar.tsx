@@ -928,20 +928,20 @@ export default function NewBookingsCalendar({
 
   useEffect(() => {
     let active = true;
-    if (!currentUser || currentUser.role === "admin") {
+    if (!currentUser || currentUser.role === "admin" || currentUser.role === "ntc_team") {
       if (!currentUser) setWalletBalance(null);
       return;
     }
 
-    // Always fetch fresh balance on mount
-    getWalletAction().then((result) => {
-      if (active && result.success && result.enabled) {
-        setWalletBalance(result.balanceEur);
-      }
-    });
+    // Načítame čerstvý zostatok pri štarte a overovanie TatraPay spúšťame IBA vtedy, ak existuje reálna čakajúca platba
+    const initWalletAndPending = async () => {
+      const result = await getWalletAction();
+      if (!active || !result.success || !result.enabled) return;
 
-    // Check for any pending CardPay payments and poll until settled
-    const checkAndPollPending = async () => {
+      setWalletBalance((prev) => (prev === result.balanceEur ? prev : result.balanceEur));
+
+      if (!result.hasPendingPayment) return;
+
       const cardPayResult = await reconcileWalletCardPayAction();
       if (!active) return;
       if (cardPayResult.success && cardPayResult.successful > 0) {
@@ -951,11 +951,14 @@ export default function NewBookingsCalendar({
           setWalletHighlight(true);
           setTimeout(() => setWalletHighlight(false), 3500);
         }
+        return;
       }
+
       if (active && cardPayResult.success && cardPayResult.pending > 0) {
-        for (let attempt = 0; attempt < 30 && active; attempt++) {
-          await new Promise((r) => setTimeout(r, 2500));
+        for (let attempt = 0; attempt < 12 && active; attempt++) {
+          await new Promise((r) => setTimeout(r, 5000));
           if (!active) return;
+          if (typeof document !== "undefined" && document.visibilityState !== "visible") continue;
           const nextRes = await reconcileWalletCardPayAction();
           if (!active) return;
           if (nextRes.success && nextRes.successful > 0) {
@@ -971,7 +974,7 @@ export default function NewBookingsCalendar({
         }
       }
     };
-    checkAndPollPending();
+    void initWalletAndPending();
 
     return () => { active = false; };
   }, [currentUser]);
@@ -1179,134 +1182,135 @@ export default function NewBookingsCalendar({
       }).subscribe()
       : null;
 
-    // 2. Background Polling from Google Cloud SQL every 3.5s for logged-in users via role-aware action
-    // Ensures real-time updates without exposing foreign booking details to restricted roles
+    // 2. Background Polling every 20s for logged-in users via role-aware action (ONLY when tab/app is visible, no overlapping requests, no wallet loop)
+    let isPollingInFlight = false;
     const pollInterval = window.setInterval(async () => {
       if (!active) return;
-      const anchorMidnightMs = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 0, 0, 0, 0).getTime();
-      const start = new Date(anchorMidnightMs);
-      const end = new Date(anchorMidnightMs + (viewMode === "week" ? 8 : 1) * 24 * 60 * 60 * 1000);
-      const startMs = start.getTime();
-      const endMs = end.getTime();
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+      if (isPollingInFlight) return;
+      isPollingInFlight = true;
 
-      const result = await fetchAuthorizedCalendarItemsAction(start.toISOString(), end.toISOString());
-      if (!active) return;
-      if (!result.success) return;
+      try {
+        const anchorMidnightMs = new Date(date.getFullYear(), date.getMonth(), date.getDate(), 0, 0, 0, 0).getTime();
+        const start = new Date(anchorMidnightMs);
+        const end = new Date(anchorMidnightMs + (viewMode === "week" ? 8 : 1) * 24 * 60 * 60 * 1000);
+        const startMs = start.getTime();
+        const endMs = end.getTime();
 
-      setAccessMode(result.accessMode);
-
-      if (result.accessMode === "restricted") {
-        const allowNtcTeamAdminBlocks = currentUser?.role === "ntc_team";
-        const isAllowedForCaller = (item: CalendarItem) => {
-          if (item.kind !== "staff-booking") return true;
-          return (
-            allowNtcTeamAdminBlocks &&
-            isNtcTeamReservationBlockRow({
-              adminBlockType: item.booking.adminBlockType,
-              customerName: item.booking.customerName,
-              title: item.booking.title,
-            })
-          );
-        };
-
-        setDetail((prev) => (prev && !isAllowedForCaller(prev) ? null : prev));
-        setDeleting((prev) => (prev && !isAllowedForCaller(prev) ? null : prev));
-        setReschedulingBooking((prev) => (prev && !isAllowedForCaller(prev) ? null : prev));
-
-        for (const item of result.items) {
-          if (item.kind === "own-booking" || (item.kind === "staff-booking" && isAllowedForCaller(item))) {
-            knownBookingIds.current.add(item.booking.id);
-          }
-        }
-
+        const result = await fetchAuthorizedCalendarItemsAction(start.toISOString(), end.toISOString());
         if (!active) return;
-        setItems((prevItems) => {
-          if (!active) return prevItems;
-          // Zachováme položky mimo dotazovaného okna a nahradíme položky v okne autorizovaným výsledkom
-          const outsideWindow = prevItems.filter((item) => {
-            if (!isAllowedForCaller(item)) return false;
-            const iStartMs = new Date(item.kind === "public-occupied" ? item.start : item.booking.start).getTime();
-            const iEndMs = new Date(item.kind === "public-occupied" ? item.end : item.booking.end).getTime();
-            const overlaps = iEndMs > startMs && iStartMs < endMs;
-            return !overlaps;
-          });
-          return keepIfSameItems(prevItems, [...outsideWindow, ...result.items.filter(isAllowedForCaller)]);
-        });
-      } else {
-        const freshStaffItems = result.items.filter(
-          (item): item is StaffBookingCalendarItem => item.kind === "staff-booking"
-        );
-        const freshBookings = freshStaffItems.map((i) => i.booking);
-        const newArrivals = freshBookings.filter(
-          (fb) => !knownBookingIds.current.has(fb.id) && fb.status !== "cancelled"
-        );
+        if (!result.success) return;
 
-        for (const fb of freshBookings) {
-          knownBookingIds.current.add(fb.id);
-        }
+        setAccessMode(result.accessMode);
 
-        if (newArrivals.length > 0) {
-          const unplayedArrivals = newArrivals.filter((b) => {
-            if (b.recurringGroupId) {
-              if (handledRecurringSoundGroups.current.has(b.recurringGroupId)) return false;
-              handledRecurringSoundGroups.current.add(b.recurringGroupId);
-            }
-            return true;
-          });
-          if (unplayedArrivals.length > 0) {
-            playTennisHitSound();
-          }
-          for (const nb of newArrivals) {
-            const bookingId = nb.id;
-            const bKey = dateKey(new Date(nb.start));
-            const isVisibleNow = viewMode === "week"
-              ? bKey >= dateKey(date) && bKey <= dateKey(weekEndDate)
-              : bKey === dateKey(date);
+        if (result.accessMode === "restricted") {
+          const allowNtcTeamAdminBlocks = currentUser?.role === "ntc_team";
+          const isAllowedForCaller = (item: CalendarItem) => {
+            if (item.kind !== "staff-booking") return true;
+            return (
+              allowNtcTeamAdminBlocks &&
+              isNtcTeamReservationBlockRow({
+                adminBlockType: item.booking.adminBlockType,
+                customerName: item.booking.customerName,
+                title: item.booking.title,
+              })
+            );
+          };
 
-            if (isVisibleNow) {
-              setHighlightedVoiceBookings((current) => current.includes(bookingId) ? current : [...current, bookingId]);
-              const existingTimer = timers.get(bookingId);
-              if (existingTimer) window.clearTimeout(existingTimer);
-              const timer = window.setTimeout(() => {
-                if (!active) return;
-                setHighlightedVoiceBookings((current) => current.filter((id) => id !== bookingId));
-                timers.delete(bookingId);
-              }, 4500);
-              timers.set(bookingId, timer);
+          setDetail((prev) => (prev && !isAllowedForCaller(prev) ? null : prev));
+          setDeleting((prev) => (prev && !isAllowedForCaller(prev) ? null : prev));
+          setReschedulingBooking((prev) => (prev && !isAllowedForCaller(prev) ? null : prev));
+
+          for (const item of result.items) {
+            if (item.kind === "own-booking" || (item.kind === "staff-booking" && isAllowedForCaller(item))) {
+              knownBookingIds.current.add(item.booking.id);
             }
           }
-        }
 
-        if (!active) return;
-        setItems((prevItems) => {
-          if (!active) return prevItems;
-          const freshMap = new Map<string, CalendarItem>();
-          for (const item of prevItems) {
-            if (item.kind === "staff-booking") {
-              const iStartMs = new Date(item.booking.start).getTime();
-              const iEndMs = new Date(item.booking.end).getTime();
+          if (!active) return;
+          setItems((prevItems) => {
+            if (!active) return prevItems;
+            // Zachováme položky mimo dotazovaného okna a nahradíme položky v okne autorizovaným výsledkom
+            const outsideWindow = prevItems.filter((item) => {
+              if (!isAllowedForCaller(item)) return false;
+              const iStartMs = new Date(item.kind === "public-occupied" ? item.start : item.booking.start).getTime();
+              const iEndMs = new Date(item.kind === "public-occupied" ? item.end : item.booking.end).getTime();
               const overlaps = iEndMs > startMs && iStartMs < endMs;
-              if (!overlaps) {
-                freshMap.set(item.booking.id, item);
+              return !overlaps;
+            });
+            return keepIfSameItems(prevItems, [...outsideWindow, ...result.items.filter(isAllowedForCaller)]);
+          });
+        } else {
+          const freshStaffItems = result.items.filter(
+            (item): item is StaffBookingCalendarItem => item.kind === "staff-booking"
+          );
+          const freshBookings = freshStaffItems.map((i) => i.booking);
+          const newArrivals = freshBookings.filter(
+            (fb) => !knownBookingIds.current.has(fb.id) && fb.status !== "cancelled"
+          );
+
+          for (const fb of freshBookings) {
+            knownBookingIds.current.add(fb.id);
+          }
+
+          if (newArrivals.length > 0) {
+            const unplayedArrivals = newArrivals.filter((b) => {
+              if (b.recurringGroupId) {
+                if (handledRecurringSoundGroups.current.has(b.recurringGroupId)) return false;
+                handledRecurringSoundGroups.current.add(b.recurringGroupId);
+              }
+              return true;
+            });
+            if (unplayedArrivals.length > 0) {
+              playTennisHitSound();
+            }
+            for (const nb of newArrivals) {
+              const bookingId = nb.id;
+              const bKey = dateKey(new Date(nb.start));
+              const isVisibleNow = viewMode === "week"
+                ? bKey >= dateKey(date) && bKey <= dateKey(weekEndDate)
+                : bKey === dateKey(date);
+
+              if (isVisibleNow) {
+                setHighlightedVoiceBookings((current) => current.includes(bookingId) ? current : [...current, bookingId]);
+                const existingTimer = timers.get(bookingId);
+                if (existingTimer) window.clearTimeout(existingTimer);
+                const timer = window.setTimeout(() => {
+                  if (!active) return;
+                  setHighlightedVoiceBookings((current) => current.filter((id) => id !== bookingId));
+                  timers.delete(bookingId);
+                }, 4500);
+                timers.set(bookingId, timer);
               }
             }
           }
-          for (const staffItem of freshStaffItems) {
-            freshMap.set(staffItem.booking.id, staffItem);
-          }
-          return keepIfSameItems(prevItems, Array.from(freshMap.values()));
-        });
-      }
 
-      if (currentUser && currentUser.role !== "admin") {
-        getWalletAction().then((wRes) => {
           if (!active) return;
-          if (wRes.success && wRes.enabled && wRes.balanceEur !== undefined) {
-            setWalletBalance(wRes.balanceEur);
-          }
-        });
+          setItems((prevItems) => {
+            if (!active) return prevItems;
+            const freshMap = new Map<string, CalendarItem>();
+            for (const item of prevItems) {
+              if (item.kind === "staff-booking") {
+                const iStartMs = new Date(item.booking.start).getTime();
+                const iEndMs = new Date(item.booking.end).getTime();
+                const overlaps = iEndMs > startMs && iStartMs < endMs;
+                if (!overlaps) {
+                  freshMap.set(item.booking.id, item);
+                }
+              }
+            }
+            for (const staffItem of freshStaffItems) {
+              freshMap.set(staffItem.booking.id, staffItem);
+            }
+            return keepIfSameItems(prevItems, Array.from(freshMap.values()));
+          });
+        }
+      } catch (err) {
+        console.error("Authorized calendar polling error:", err);
+      } finally {
+        isPollingInFlight = false;
       }
-    }, 3500);
+    }, 20_000);
 
     return () => {
       active = false;
@@ -1330,6 +1334,7 @@ export default function NewBookingsCalendar({
     let isFetching = false;
 
     const pollInterval = window.setInterval(async () => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
       if (isFetching) return;
       isFetching = true;
 
@@ -1356,8 +1361,45 @@ export default function NewBookingsCalendar({
     };
   }, [currentUser, date, viewMode]);
 
+  // Okamžitý jednorazový refresh kalendára (a peňaženky) pri návrate používateľa na kartu / odomknutí appky (cooldown 12 s)
+  const lastVisibilityRefreshRef = useRef<number>(Date.now());
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(new Date()), 30_000);
+    if (typeof window === "undefined" || typeof document === "undefined") return;
+    let active = true;
+
+    const handleResume = () => {
+      if (document.visibilityState !== "visible") return;
+      const nowMs = Date.now();
+      if (nowMs - lastVisibilityRefreshRef.current < 12_000) return;
+      lastVisibilityRefreshRef.current = nowMs;
+
+      setNow(new Date());
+      setReload((prev) => prev + 1);
+
+      if (currentUser && currentUser.role !== "admin" && currentUser.role !== "ntc_team") {
+        getWalletAction().then((wRes) => {
+          if (!active) return;
+          if (wRes.success && wRes.enabled && wRes.balanceEur !== null) {
+            setWalletBalance((prev) => (prev === wRes.balanceEur ? prev : wRes.balanceEur));
+          }
+        });
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleResume);
+    window.addEventListener("focus", handleResume);
+    return () => {
+      active = false;
+      document.removeEventListener("visibilitychange", handleResume);
+      window.removeEventListener("focus", handleResume);
+    };
+  }, [currentUser]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+      setNow(new Date());
+    }, 60_000);
     return () => window.clearInterval(timer);
   }, []);
 

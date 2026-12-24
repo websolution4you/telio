@@ -301,14 +301,16 @@ export default function BookingCalendar({ courts, initialItems, initialAccessMod
     };
   }, [currentUser, accessMode]);
 
-  // Bezpečný polling pre anonymného návštevníka každých 30 sekúnd
+  // Bezpečný polling pre anonymného návštevníka každých 30 sekúnd (iba na viditeľnej karte)
   useEffect(() => {
     if (currentUser) return;
 
     let active = true;
     let isFetching = false;
+    let lastRefreshAt = Date.now();
 
-    const pollInterval = window.setInterval(async () => {
+    const runPublicPoll = async () => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
       if (isFetching) return;
       isFetching = true;
 
@@ -317,20 +319,31 @@ export default function BookingCalendar({ courts, initialItems, initialAccessMod
         const start = new Date(anchorMidnightMs);
         const end = new Date(anchorMidnightMs + viewDaysCount * 24 * 60 * 60 * 1000);
 
-          const res = await fetchPublicAvailabilityAction(start.toISOString(), end.toISOString());
-          if (active && res.success && res.slots) {
-            setLocalItems(res.slots.map(toPublicCalendarItem));
-          }
+        const res = await fetchPublicAvailabilityAction(start.toISOString(), end.toISOString());
+        if (active && res.success && res.slots) {
+          lastRefreshAt = Date.now();
+          setLocalItems(res.slots.map(toPublicCalendarItem));
+        }
       } catch (err) {
         console.error("Polling error:", err);
       } finally {
         isFetching = false;
       }
-    }, 30_000);
+    };
+
+    const pollInterval = window.setInterval(runPublicPoll, 30_000);
+
+    const handleVisibilityResume = () => {
+      if (document.visibilityState === "visible" && Date.now() - lastRefreshAt >= 15_000) {
+        void runPublicPoll();
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibilityResume);
 
     return () => {
       active = false;
       window.clearInterval(pollInterval);
+      document.removeEventListener("visibilitychange", handleVisibilityResume);
     };
   }, [currentUser, baseDate, viewDaysCount]);
 
