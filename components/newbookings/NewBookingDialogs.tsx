@@ -175,6 +175,60 @@ export function formatCourtDisplayName(court?: Court): string {
   return court.name;
 }
 
+function getSportDisplayLabel(sport?: Court["sport"]): string {
+  switch (sport) {
+    case "badminton":
+      return "Bedminton";
+    case "squash":
+      return "Squash";
+    case "tennis":
+      return "Tenis";
+    case "tennis-clay":
+      return "Tenis";
+    default:
+      return "Šport";
+  }
+}
+
+function SportRacketIcon({ sport, className = "h-4 w-4 text-slate-600 shrink-0" }: { sport?: Court["sport"]; className?: string }) {
+  if (sport === "badminton") {
+    // Bedmintonová raketa (malá oválna hlava + dlhý tenký shaft)
+    return (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+        <ellipse cx="15.5" cy="8.5" rx="4.2" ry="5.5" transform="rotate(45 15.5 8.5)" />
+        <line x1="13" y1="7" x2="17" y2="11" strokeWidth="1.2" opacity="0.6" />
+        <line x1="13.5" y1="10.5" x2="17.5" y2="6.5" strokeWidth="1.2" opacity="0.6" />
+        <line x1="11.6" y1="12.4" x2="4.5" y2="19.5" />
+        <line x1="3.5" y1="18.5" x2="5.5" y2="20.5" strokeWidth="2.4" />
+      </svg>
+    );
+  }
+  if (sport === "squash") {
+    // Squashová raketa (kvapkovitá hlava)
+    return (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+        <path d="M10.8 13.2L14 6.2a4.6 4.6 0 1 1 3.8 3.8l-7 3.2z" />
+        <line x1="14.2" y1="7.5" x2="16.8" y2="10.1" strokeWidth="1.2" opacity="0.6" />
+        <line x1="13.6" y1="10.4" x2="17.4" y2="6.6" strokeWidth="1.2" opacity="0.6" />
+        <line x1="10.8" y1="13.2" x2="4.5" y2="19.5" />
+        <line x1="3.5" y1="18.5" x2="5.5" y2="20.5" strokeWidth="2.4" />
+      </svg>
+    );
+  }
+  // Tenisová raketa (väčšia oválna hlava + vidličkový krčok)
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+      <ellipse cx="14.8" cy="9.2" rx="4.9" ry="6.2" transform="rotate(45 14.8 9.2)" />
+      <line x1="11.8" y1="7.2" x2="16.8" y2="12.2" strokeWidth="1.15" opacity="0.6" />
+      <line x1="12.3" y1="11.7" x2="17.3" y2="6.7" strokeWidth="1.15" opacity="0.6" />
+      <path d="M10.4 13.6L8.2 15.8" />
+      <path d="M9.7 10.7L8.2 15.8L13.3 14.3" strokeWidth="1.5" />
+      <line x1="8.2" y1="15.8" x2="4.5" y2="19.5" />
+      <line x1="3.5" y1="18.5" x2="5.5" y2="20.5" strokeWidth="2.4" />
+    </svg>
+  );
+}
+
 export function CreateBookingDialog(props: CreateDialogProps) {
   useModalBackDismiss(true, props.onClose);
   const [adminBlockTypeOpen, setAdminBlockTypeOpen] = useState(false);
@@ -754,73 +808,76 @@ export function CreateBookingDialog(props: CreateDialogProps) {
             </div>
           )}
 
-          {/* Kompaktné zhrnutie rezervácie bez zbytočných popiskov */}
-          <div className="flex flex-col gap-1.5 rounded-2xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs sm:px-3.5 sm:py-3 sm:text-sm">
-            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 font-bold text-slate-900">
-              <span>{formatCourtDisplayName(props.court)}</span>
-              <span className="text-slate-600 font-semibold">
-                {new Intl.DateTimeFormat("sk-SK", { day: "numeric", month: "long", year: "numeric" }).format(props.date)}
-                {" · "}
-                <span className="font-bold text-slate-900">
-                  {String(props.hour).padStart(2, "0")}:00 – {formatEndTime(props.duration)}
-                </span>
-              </span>
-            </div>
-            {!props.isNtcTeam && (
-              <div className="flex items-center justify-center gap-2 flex-wrap border-t border-slate-200/75 pt-2">
-                <div className="inline-flex items-baseline justify-center gap-1.5 flex-wrap rounded-xl bg-slate-100/90 px-3 py-1 ring-1 ring-slate-200/80">
+          {/* Kompaktné 2×2 zhrnutie rezervácie (šport + cena, dátum + čas) */}
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs sm:px-4 sm:py-3 sm:text-sm">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 font-bold text-slate-900 min-w-0">
+                <SportRacketIcon sport={props.court?.sport} className="h-4 w-4 text-slate-600 shrink-0" />
+                <span className="truncate">{getSportDisplayLabel(props.court?.sport)}</span>
+              </div>
+              {!props.isNtcTeam && (
+                <div className="flex items-baseline justify-end gap-1.5 flex-wrap text-right">
                   {props.isAdmin ? (
-                    <span className="text-xs font-bold text-slate-700">
-                      Admin rezervácia (bez kreditu)
+                    <span className="rounded-md bg-slate-200/80 px-2 py-0.5 text-[11px] font-bold text-slate-700">
+                      Bez kreditu
                     </span>
                   ) : (
                     <>
-                      <span className="text-xs font-semibold text-slate-600 sm:text-sm">Cena:</span>
-                      {pricing.multisportCardsCount > 0 ? (
-                        <>
-                          <span className="text-base font-black text-slate-950 sm:text-lg">
-                            {pricing.formattedPrice}
-                          </span>
-                          <span className="text-xs sm:text-sm font-semibold text-emerald-700">
-                            (výsledná cena: {pricing.priceAfterMultisportEur.toFixed(2)} €)
-                          </span>
-                        </>
-                      ) : (
-                        <>
-                          {pricing.originalPriceEur > pricing.totalPriceEur && (
-                            <span className="text-xs sm:text-sm text-slate-400 line-through mr-1 font-semibold">
-                              {pricing.originalPriceEur.toFixed(2)} €
-                            </span>
-                          )}
-                          <span className="text-base font-black text-slate-950 sm:text-lg">
-                            {pricing.formattedPrice}
-                          </span>
-                        </>
-                      )}
-                      {Boolean(pricing.userDiscountEur && pricing.userDiscountEur > 0) && (
-                        <span className="rounded-md border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800 shadow-2xs">
-                          {pricing.userDiscountTierName || "Zľava"}: -{(pricing.userDiscountEur || 0).toFixed(2)} €
+                      {pricing.originalPriceEur > pricing.totalPriceEur && pricing.multisportCardsCount === 0 && (
+                        <span className="text-[11px] text-slate-400 line-through font-semibold">
+                          {pricing.originalPriceEur.toFixed(2)} €
                         </span>
                       )}
-                      {Boolean(pricing.nonMemberSurchargeEur && pricing.nonMemberSurchargeEur > 0) && (
-                        <span className="rounded-md border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-850 shadow-2xs">
-                          +{(pricing.nonMemberSurchargeEur || 2).toFixed(2)} € bez registrácie
-                        </span>
-                      )}
-                      {pricing.multisportCardsCount === 1 && (
-                        <span className="rounded-md border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800 shadow-2xs">
-                          MultiSport 1x
-                        </span>
-                      )}
-                      {pricing.multisportCardsCount === 2 && (
-                        <span className="rounded-md border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800 shadow-2xs">
-                          MultiSport 2x
+                      <span className="text-sm font-extrabold text-slate-950 sm:text-base tabular-nums">
+                        {pricing.formattedPrice}
+                      </span>
+                      {pricing.multisportCardsCount > 0 && (
+                        <span className="text-[11px] font-semibold text-emerald-700">
+                          (po MS: {pricing.priceAfterMultisportEur.toFixed(2)} €)
                         </span>
                       )}
                     </>
                   )}
                 </div>
-              </div>
+              )}
+            </div>
+
+            <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-200/75 pt-2 text-slate-700">
+              <span className="font-semibold">
+                {new Intl.DateTimeFormat("sk-SK", { day: "numeric", month: "long", year: "numeric" }).format(props.date)}
+              </span>
+              <span className="font-bold text-slate-900 tabular-nums shrink-0">
+                {String(props.hour).padStart(2, "0")}:00 – {formatEndTime(props.duration)}
+              </span>
+            </div>
+
+            {!props.isNtcTeam && !props.isAdmin && (
+              (Boolean(pricing.userDiscountEur && pricing.userDiscountEur > 0) ||
+                Boolean(pricing.nonMemberSurchargeEur && pricing.nonMemberSurchargeEur > 0) ||
+                pricing.multisportCardsCount > 0) && (
+                <div className="mt-1.5 flex flex-wrap items-center justify-end gap-1.5">
+                  {Boolean(pricing.userDiscountEur && pricing.userDiscountEur > 0) && (
+                    <span className="rounded-md border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                      {pricing.userDiscountTierName || "Zľava"}: -{(pricing.userDiscountEur || 0).toFixed(2)} €
+                    </span>
+                  )}
+                  {Boolean(pricing.nonMemberSurchargeEur && pricing.nonMemberSurchargeEur > 0) && (
+                    <span className="rounded-md border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                      +{(pricing.nonMemberSurchargeEur || 2).toFixed(2)} € bez registrácie
+                    </span>
+                  )}
+                  {pricing.multisportCardsCount === 1 && (
+                    <span className="rounded-md border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                      MultiSport 1x
+                    </span>
+                  )}
+                  {pricing.multisportCardsCount === 2 && (
+                    <span className="rounded-md border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                      MultiSport 2x
+                    </span>
+                  )}
+                </div>
+              )
             )}
           </div>
 
