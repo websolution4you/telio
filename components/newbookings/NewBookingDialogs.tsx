@@ -767,14 +767,15 @@ export function CreateBookingDialog(props: CreateDialogProps) {
               </span>
             </div>
             {!props.isNtcTeam && (
-              <div className="flex items-baseline justify-between gap-2 flex-wrap border-t border-slate-200/75 pt-1.5">
-                <div className="flex items-baseline gap-1.5 flex-wrap">
+              <div className="flex items-center justify-center gap-2 flex-wrap border-t border-slate-200/75 pt-2">
+                <div className="inline-flex items-baseline justify-center gap-1.5 flex-wrap rounded-xl bg-slate-100/90 px-3 py-1 ring-1 ring-slate-200/80">
                   {props.isAdmin ? (
-                    <span className="rounded-md border border-emerald-300 bg-emerald-100/90 px-2.5 py-0.5 text-xs font-bold text-emerald-900 shadow-2xs">
+                    <span className="text-xs font-bold text-slate-700">
                       Admin rezervácia (bez kreditu)
                     </span>
                   ) : (
                     <>
+                      <span className="text-xs font-semibold text-slate-600 sm:text-sm">Cena:</span>
                       {pricing.multisportCardsCount > 0 ? (
                         <>
                           <span className="text-base font-black text-slate-950 sm:text-lg">
