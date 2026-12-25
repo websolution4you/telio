@@ -470,8 +470,8 @@ export function CreateBookingDialog(props: CreateDialogProps) {
               <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
                 {/* Karta 1 */}
                 <label className={`flex items-center gap-2 sm:gap-2.5 rounded-2xl border px-2.5 py-2.5 sm:p-3 cursor-pointer transition select-none ${props.multisportCardsCount >= 1
-                    ? "border-emerald-500 bg-emerald-50 text-emerald-950 font-semibold shadow-2xs"
-                    : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100/70"
+                  ? "border-emerald-500 bg-emerald-50 text-emerald-950 font-semibold shadow-2xs"
+                  : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100/70"
                   }`}>
                   <input
                     type="checkbox"
@@ -490,8 +490,8 @@ export function CreateBookingDialog(props: CreateDialogProps) {
 
                 {/* Karta 2 */}
                 <label className={`flex items-center gap-2 sm:gap-2.5 rounded-2xl border px-2.5 py-2.5 sm:p-3 cursor-pointer transition select-none ${props.multisportCardsCount === 2
-                    ? "border-emerald-500 bg-emerald-50 text-emerald-950 font-semibold shadow-2xs"
-                    : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100/70"
+                  ? "border-emerald-500 bg-emerald-50 text-emerald-950 font-semibold shadow-2xs"
+                  : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100/70"
                   }`}>
                   <input
                     type="checkbox"
@@ -824,11 +824,10 @@ export function CreateBookingDialog(props: CreateDialogProps) {
                   type="button"
                   disabled={props.topUpLoading !== null}
                   onClick={() => setShowCustomTopUp((v) => !v)}
-                  className={`flex items-center justify-center rounded-xl border px-1.5 py-2 text-[11px] sm:text-xs font-semibold shadow-2xs transition active:scale-95 cursor-pointer whitespace-nowrap ${
-                    showCustomTopUp
-                      ? "border-slate-400 bg-slate-200/70 text-slate-900"
-                      : "border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
-                  }`}
+                  className={`flex items-center justify-center rounded-xl border px-1.5 py-2 text-[11px] sm:text-xs font-semibold shadow-2xs transition active:scale-95 cursor-pointer whitespace-nowrap ${showCustomTopUp
+                    ? "border-slate-400 bg-slate-200/70 text-slate-900"
+                    : "border-slate-200 bg-white text-slate-700 hover:bg-slate-100"
+                    }`}
                 >
                   Iná suma
                 </button>
@@ -898,15 +897,14 @@ export function CreateBookingDialog(props: CreateDialogProps) {
             <button
               type="submit"
               disabled={props.loading || isInsufficientCredit}
-              className={`mt-2 w-full rounded-xl px-4 py-3 text-xs font-bold transition sm:px-5 sm:py-3.5 sm:text-sm ${
-                isInsufficientCredit
-                  ? "border border-red-200 bg-red-50/90 text-red-700 cursor-not-allowed"
-                  : props.isRecurring
-                    ? "bg-indigo-600 text-white shadow-xs hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
-                    : props.isAdmin || props.isNtcTeam
-                      ? "bg-slate-950 text-white shadow-xs hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
-                      : "bg-emerald-600 text-white shadow-xs hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
-              }`}
+              className={`mt-2 w-full rounded-xl px-4 py-3 text-xs font-bold transition sm:px-5 sm:py-3.5 sm:text-sm ${isInsufficientCredit
+                ? "border border-red-200 bg-red-50/90 text-red-700 cursor-not-allowed"
+                : props.isRecurring
+                  ? "bg-indigo-600 text-white shadow-xs hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
+                  : props.isAdmin || props.isNtcTeam
+                    ? "bg-slate-950 text-white shadow-xs hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+                    : "bg-emerald-600 text-white shadow-xs hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
+                }`}
             >
               {props.loading
                 ? "Ukladanie..."
@@ -2494,9 +2492,8 @@ export function FullDayBlockDialog({
                     setConflicts(null);
                     setError(null);
                   }}
-                  className={`rounded-lg px-2.5 py-1 transition cursor-pointer ${
-                    !isMultiDay ? "bg-white text-slate-900 shadow-2xs" : "text-slate-500 hover:text-slate-800"
-                  }`}
+                  className={`rounded-lg px-2.5 py-1 transition cursor-pointer ${!isMultiDay ? "bg-white text-slate-900 shadow-2xs" : "text-slate-500 hover:text-slate-800"
+                    }`}
                 >
                   1 deň
                 </button>
@@ -2507,9 +2504,8 @@ export function FullDayBlockDialog({
                     setConflicts(null);
                     setError(null);
                   }}
-                  className={`rounded-lg px-2.5 py-1 transition cursor-pointer ${
-                    isMultiDay ? "bg-white text-slate-900 shadow-2xs" : "text-slate-500 hover:text-slate-800"
-                  }`}
+                  className={`rounded-lg px-2.5 py-1 transition cursor-pointer ${isMultiDay ? "bg-white text-slate-900 shadow-2xs" : "text-slate-500 hover:text-slate-800"
+                    }`}
                 >
                   Viac dní
                 </button>
@@ -2583,11 +2579,10 @@ export function FullDayBlockDialog({
                 return (
                   <label
                     key={opt.id}
-                    className={`flex items-start gap-2.5 rounded-2xl border p-2.5 cursor-pointer transition select-none ${
-                      checked
-                        ? "border-slate-900 bg-slate-900/[0.04] text-slate-950 shadow-2xs"
-                        : "border-slate-200 bg-slate-50/70 text-slate-500 hover:bg-slate-100/70"
-                    }`}
+                    className={`flex items-start gap-2.5 rounded-2xl border p-2.5 cursor-pointer transition select-none ${checked
+                      ? "border-slate-900 bg-slate-900/[0.04] text-slate-950 shadow-2xs"
+                      : "border-slate-200 bg-slate-50/70 text-slate-500 hover:bg-slate-100/70"
+                      }`}
                   >
                     <input
                       type="checkbox"
@@ -2637,11 +2632,10 @@ export function FullDayBlockDialog({
                         setBlockType(cat.name);
                         setCategoryOpen(false);
                       }}
-                      className={`flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-semibold text-left cursor-pointer ${
-                        cat.name.toLowerCase() === blockType.toLowerCase()
-                          ? "bg-slate-100 text-slate-950 font-bold"
-                          : "text-slate-700 hover:bg-slate-50"
-                      }`}
+                      className={`flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-semibold text-left cursor-pointer ${cat.name.toLowerCase() === blockType.toLowerCase()
+                        ? "bg-slate-100 text-slate-950 font-bold"
+                        : "text-slate-700 hover:bg-slate-50"
+                        }`}
                     >
                       <span
                         className="h-3.5 w-3.5 rounded border shrink-0"
