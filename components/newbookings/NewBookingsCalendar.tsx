@@ -3667,6 +3667,8 @@ export default function NewBookingsCalendar({
                 return item;
               })
             );
+            setDetail(null);
+            setNotice("Rozpis hráčov bol úspešne uložený.");
           }}
           onSubSlotReleased={(res) => {
             for (const item of res.resultingItems) {

@@ -1608,12 +1608,6 @@ export function BookingDetailDialog({
                     </p>
                   )}
 
-                  {subSlotsSuccess && (
-                    <p className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 p-2 rounded-lg border border-emerald-200 flex items-center gap-1.5">
-                      <Check className="h-3.5 w-3.5" /> Rozpis hráčov bol úspešne uložený.
-                    </p>
-                  )}
-
                   <div className="flex justify-end pt-1">
                     <button
                       type="button"
@@ -1649,17 +1643,11 @@ export function BookingDetailDialog({
                         setSavingSubSlots(false);
 
                         if (res.success) {
-                          setSubSlotsSuccess(true);
                           const cleanSlots = subSlots.filter(s => s.player && s.player.trim().length > 0);
-                          setActiveItem(prev =>
-                            prev.kind === "staff-booking"
-                              ? { kind: "staff-booking", booking: { ...prev.booking, subSlots: cleanSlots } }
-                              : prev
-                          );
                           if (onSubSlotsUpdated) {
                             onSubSlotsUpdated(activeBooking.id, cleanSlots);
                           }
-                          setTimeout(() => setSubSlotsSuccess(false), 3000);
+                          onClose();
                         } else {
                           setSubSlotsError(res.error || "Nepodarilo sa uložiť rozpis.");
                         }
