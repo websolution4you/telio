@@ -1928,9 +1928,10 @@ export function DeleteDialog({
         <div className="mt-5 grid grid-cols-2 gap-2.5 sm:mt-6 sm:gap-3">
           <button
             type="button"
+            autoFocus
             disabled={loading}
             onClick={onCancel}
-            className="rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 sm:px-4 sm:py-3 sm:text-sm cursor-pointer"
+            className="rounded-xl bg-slate-900 px-3.5 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-slate-800 disabled:opacity-50 sm:px-4 sm:py-3 sm:text-sm cursor-pointer"
           >
             Ponechať
           </button>
@@ -1938,7 +1939,7 @@ export function DeleteDialog({
             type="button"
             disabled={loading}
             onClick={() => onConfirm(deleteSeries)}
-            className="rounded-xl bg-red-600 px-3.5 py-2.5 text-xs font-bold text-white transition hover:bg-red-700 disabled:opacity-50 sm:px-4 sm:py-3 sm:text-sm cursor-pointer"
+            className="rounded-xl border border-red-200 bg-red-50/80 px-3.5 py-2.5 text-xs font-bold text-red-700 transition hover:border-red-300 hover:bg-red-100 disabled:opacity-50 sm:px-4 sm:py-3 sm:text-sm cursor-pointer"
           >
             {loading ? "Mazanie..." : (deleteSeries ? "Vymazať sériu" : "Vymazať")}
           </button>
