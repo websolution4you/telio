@@ -1327,18 +1327,13 @@ export function BookingDetailDialog({
 
         {/* Rozpis hráčov (hodinové / časové bloky) IBA pre serverom overené staff detail položky (Admin a NTC Team) */}
         {canEditSubSlots && !isCancelled && (
-          <div className="mt-4 rounded-2xl border border-amber-200/90 bg-amber-50/50 p-3 sm:p-4 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <div className="flex h-7 w-7 items-center justify-center rounded-xl bg-amber-500 text-white shadow-xs">
-                  <Users className="h-3.5 w-3.5" />
+          <div className="mt-3.5 rounded-2xl border border-slate-200 bg-slate-50 p-3.5 sm:p-4 space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200/80 bg-white text-slate-600 shadow-2xs">
+                  <Users className="h-4 w-4" />
                 </div>
-                <div>
-                  <h4 className="text-xs sm:text-sm font-bold text-amber-950">Rozpis hráčov na kurte</h4>
-                  <p className="text-[10.5px] text-amber-800">
-                    Rozdeľte časový blok rezervácie na konkrétnych hráčov (tréningy / zverenci).
-                  </p>
-                </div>
+                <h4 className="text-xs sm:text-sm font-bold text-slate-900 truncate">Rozpis hráčov</h4>
               </div>
               <button
                 type="button"
@@ -1355,9 +1350,10 @@ export function BookingDetailDialog({
                     { from: nextFrom, to: bEnd, player: "" }
                   ]);
                 }}
-                className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-white px-2 py-1 text-[11px] font-bold text-amber-900 shadow-2xs hover:bg-amber-100 transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-800 shadow-2xs hover:border-slate-300 hover:bg-slate-100 transition cursor-pointer"
               >
-                <Plus className="h-3 w-3" /> Pridať hráča
+                <Plus className="h-3.5 w-3.5 text-slate-500" />
+                <span>Pridať hráča</span>
               </button>
             </div>
 
@@ -1384,8 +1380,8 @@ export function BookingDetailDialog({
               return (
                 <>
                   {subSlots.length === 0 ? (
-                    <p className="text-[11px] text-slate-500 italic bg-white/70 rounded-xl p-2.5 border border-dashed border-amber-200 text-center">
-                      Zatiaľ nie je zadaný žiadny rozpis. V kalendári sa zobrazuje celkový názov rezervácie.
+                    <p className="text-xs text-slate-500 bg-white rounded-xl p-3 border border-dashed border-slate-200 text-center">
+                      Zatiaľ nie sú pridaní žiadni hráči.
                     </p>
                   ) : (
                     <div className="space-y-2">
@@ -1413,7 +1409,7 @@ export function BookingDetailDialog({
 
                         return (
                           <div key={idx} className="space-y-1.5">
-                            <div className={`flex items-center gap-1.5 bg-white p-2 rounded-xl border shadow-2xs transition ${isConfirmingThisRow ? "border-red-300 ring-2 ring-red-500/10" : "border-amber-200/80"}`}>
+                            <div className={`flex items-center gap-1.5 bg-white p-2 rounded-xl border shadow-2xs transition ${isConfirmingThisRow ? "border-red-300 ring-2 ring-red-500/10" : "border-slate-200"}`}>
                               <div className="flex items-center gap-1 shrink-0">
                                 <select
                                   value={slot.from}
@@ -1430,7 +1426,7 @@ export function BookingDetailDialog({
                                     setSubSlots(updated);
                                     setConfirmReleaseIdx(null);
                                   }}
-                                  className="w-[78px] rounded-lg border border-slate-200 bg-slate-50/70 px-1.5 py-1 text-xs font-bold text-slate-800 focus:border-amber-500 focus:bg-white focus:outline-hidden cursor-pointer disabled:opacity-50"
+                                  className="w-[74px] rounded-lg border border-slate-200 bg-slate-50 px-1.5 py-1.5 text-xs font-bold text-slate-800 focus:border-slate-400 focus:bg-white focus:outline-hidden cursor-pointer disabled:opacity-50"
                                 >
                                   {fromOptions.map((opt) => (
                                     <option key={opt} value={opt}>
@@ -1448,7 +1444,7 @@ export function BookingDetailDialog({
                                     setSubSlots(updated);
                                     setConfirmReleaseIdx(null);
                                   }}
-                                  className="w-[78px] rounded-lg border border-slate-200 bg-slate-50/70 px-1.5 py-1 text-xs font-bold text-slate-800 focus:border-amber-500 focus:bg-white focus:outline-hidden cursor-pointer disabled:opacity-50"
+                                  className="w-[74px] rounded-lg border border-slate-200 bg-slate-50 px-1.5 py-1.5 text-xs font-bold text-slate-800 focus:border-slate-400 focus:bg-white focus:outline-hidden cursor-pointer disabled:opacity-50"
                                 >
                                   {toOptions.map((opt) => (
                                     <option key={opt} value={opt}>
@@ -1459,7 +1455,7 @@ export function BookingDetailDialog({
                               </div>
                               <input
                                 type="text"
-                                placeholder="Meno hráča / zverenca..."
+                                placeholder="Meno hráča..."
                                 value={slot.player}
                                 disabled={releasingSubSlot || savingSubSlots}
                                 onChange={(e) => {
@@ -1467,7 +1463,7 @@ export function BookingDetailDialog({
                                   updated[idx] = { ...updated[idx], player: e.target.value };
                                   setSubSlots(updated);
                                 }}
-                                className="flex-1 min-w-0 rounded-lg border border-slate-200 px-2 py-1 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:border-amber-500 focus:outline-hidden disabled:opacity-50"
+                                className="flex-1 min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:outline-hidden disabled:opacity-50"
                               />
                               <button
                                 type="button"
@@ -1482,7 +1478,7 @@ export function BookingDetailDialog({
                                   }
                                   setConfirmReleaseIdx((prev) => (prev === idx ? null : idx));
                                 }}
-                                className={`p-1 rounded-lg transition cursor-pointer shrink-0 disabled:opacity-50 ${
+                                className={`p-1.5 rounded-lg transition cursor-pointer shrink-0 disabled:opacity-50 ${
                                   isConfirmingThisRow
                                     ? "bg-red-100 text-red-700"
                                     : "text-slate-400 hover:text-red-600 hover:bg-red-50"
@@ -1668,7 +1664,7 @@ export function BookingDetailDialog({
                           setSubSlotsError(res.error || "Nepodarilo sa uložiť rozpis.");
                         }
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-amber-700 transition disabled:opacity-50 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-slate-800 transition disabled:opacity-50 cursor-pointer"
                     >
                       {savingSubSlots ? (
                         <>
@@ -1691,14 +1687,14 @@ export function BookingDetailDialog({
           <button
             type="button"
             onClick={() => onStartReschedule(activeItem)}
-            className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-500 bg-emerald-600 px-4 py-3 text-xs font-bold text-white shadow-md shadow-emerald-700/20 transition hover:bg-emerald-700 sm:mt-6 sm:px-5 sm:text-sm cursor-pointer"
+            className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-900 shadow-2xs transition hover:bg-slate-50 sm:mt-5 sm:px-5 sm:text-sm cursor-pointer"
           >
-            <CalendarSync className="h-4 w-4" /> Presunúť termín rezervácie
+            <CalendarSync className="h-4 w-4 text-slate-600" /> Presunúť termín rezervácie
           </button>
         )}
 
         {canManage && (!isRescheduled || currentRole === "admin") && !isCancelled && canCancel && (
-          <button onClick={() => onDelete(activeItem)} className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-bold text-red-700 transition hover:bg-red-100 sm:px-5 sm:text-sm cursor-pointer">
+          <button onClick={() => onDelete(activeItem)} className="mt-2.5 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50/80 px-4 py-2.5 text-xs font-bold text-red-700 transition hover:bg-red-100 sm:px-5 sm:text-sm cursor-pointer">
             <Trash2 className="h-4 w-4" /> {isMaintenanceBlock ? "Odblokovať kurt" : "Zrušiť rezerváciu"}
           </button>
         )}
@@ -1959,9 +1955,9 @@ function Info({ label, value }: { label: string; value: string }) {
 
 function Detail({ icon: Icon, label, value }: { icon: typeof User; label: string; value: string }) {
   return (
-    <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3 sm:p-4">
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-emerald-700 shadow-sm sm:h-10 sm:w-10">
-        <Icon className="h-4 w-4 sm:h-5 sm:w-5" />
+    <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3 sm:p-3.5">
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200/80 bg-white text-slate-600 shadow-2xs">
+        <Icon className="h-4 w-4" />
       </span>
       <div className="min-w-0 flex-1">
         <span className="block text-[11px] font-medium text-slate-500 sm:text-xs">{label}</span>
