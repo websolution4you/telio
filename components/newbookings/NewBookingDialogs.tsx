@@ -1107,6 +1107,8 @@ export function BookingDetailDialog({
   const isFuture = new Date(activeBooking.start).getTime() > Date.now();
   const isRescheduled = Boolean(activeBooking.isRescheduled);
   const isCancelled = activeBooking.status === "cancelled";
+  const isRecurringSeries = Boolean(detailItem.booking.recurringGroupId || activeBooking.recurringGroupId);
+  const showRescheduleButton = Boolean(canManage && !isRecurringSeries && isFuture && !isCancelled && onStartReschedule);
 
   return (
     <div className="fixed inset-0 z-[120] flex items-center justify-center p-3 sm:p-4">
@@ -1479,8 +1481,8 @@ export function BookingDetailDialog({
                                   setConfirmReleaseIdx((prev) => (prev === idx ? null : idx));
                                 }}
                                 className={`p-1.5 rounded-lg transition cursor-pointer shrink-0 disabled:opacity-50 ${isConfirmingThisRow
-                                    ? "bg-red-100 text-red-700"
-                                    : "text-slate-400 hover:text-red-600 hover:bg-red-50"
+                                  ? "bg-red-100 text-red-700"
+                                  : "text-slate-400 hover:text-red-600 hover:bg-red-50"
                                   }`}
                                 title="Vymazať hráča a uvoľniť jeho čas do kalendára"
                               >
@@ -1670,7 +1672,7 @@ export function BookingDetailDialog({
           </div>
         )}
 
-        {canManage && isFuture && !isCancelled && onStartReschedule && (
+        {showRescheduleButton && onStartReschedule && (
           <button
             type="button"
             onClick={() => onStartReschedule(activeItem)}
@@ -1681,7 +1683,7 @@ export function BookingDetailDialog({
         )}
 
         {canManage && (!isRescheduled || currentRole === "admin") && !isCancelled && canCancel && (
-          <button onClick={() => onDelete(activeItem)} className="mt-2.5 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50/80 px-4 py-2.5 text-xs font-bold text-red-700 transition hover:bg-red-100 sm:px-5 sm:text-sm cursor-pointer">
+          <button onClick={() => onDelete(activeItem)} className={`${showRescheduleButton ? "mt-2.5" : "mt-4 sm:mt-5"} inline-flex w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50/80 px-4 py-2.5 text-xs font-bold text-red-700 transition hover:bg-red-100 sm:px-5 sm:text-sm cursor-pointer`}>
             <Trash2 className="h-4 w-4" /> {isMaintenanceBlock ? "Odblokovať kurt" : "Zrušiť rezerváciu"}
           </button>
         )}
@@ -1695,6 +1697,14 @@ export function BookingDetailDialog({
             Presunutú rezerváciu nie je možné zrušiť za refundáciu kreditu. Môžete ju kedykoľvek presunúť na iný termín.
           </p>
         )}
+
+        <button
+          type="button"
+          onClick={onClose}
+          className="mt-2.5 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-bold text-slate-700 transition hover:bg-slate-100 hover:text-slate-900 sm:px-5 sm:text-sm cursor-pointer"
+        >
+          Zavrieť okno
+        </button>
       </div>
     </div>
   );

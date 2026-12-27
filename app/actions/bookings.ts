@@ -1626,6 +1626,13 @@ export async function rescheduleBookingAction(payload: {
             notesObj = {};
         }
 
+        if (extractValidRecurringGroupIdFromNotes(booking.notes)) {
+            return {
+                success: false,
+                error: "Termín z opakovanej série nie je možné presúvať. Zrušte konkrétny termín a vytvorte nový.",
+            };
+        }
+
         const oldCourtId = booking.court_id || notesObj.courtId || "";
         const oldSport = oldCourtId.replace(/-\d+$/, "");
         const newSport = payload.newCourtId.replace(/-\d+$/, "");
