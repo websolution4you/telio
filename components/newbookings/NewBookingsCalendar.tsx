@@ -3668,6 +3668,34 @@ export default function NewBookingsCalendar({
               })
             );
           }}
+          onSubSlotReleased={(res) => {
+            for (const item of res.resultingItems) {
+              knownBookingIds.current.add(item.booking.id);
+            }
+            setItems((prev) => {
+              const withoutOriginal = prev.filter(
+                (item) => item.kind === "public-occupied" || item.booking.id !== res.originalBookingId
+              );
+              const existingIds = new Set(
+                withoutOriginal
+                  .filter((i): i is DetailCalendarItem => i.kind !== "public-occupied")
+                  .map((i) => i.booking.id)
+              );
+              const added = res.resultingItems.filter((i) => !existingIds.has(i.booking.id));
+              return [...withoutOriginal, ...added];
+            });
+            setDetail(null);
+            if (res.resultingItems.length === 2) {
+              const leftStr = formatCompactInterval(res.resultingItems[0].booking.start, res.resultingItems[0].booking.end);
+              const rightStr = formatCompactInterval(res.resultingItems[1].booking.start, res.resultingItems[1].booking.end);
+              setNotice(`Čas ${res.releasedFrom} – ${res.releasedTo} bol uvoľnený pre verejnosť. Zvyšné časti (${leftStr} a ${rightStr}) zostali rezervované.`);
+            } else if (res.resultingItems.length === 1) {
+              const keptStr = formatCompactInterval(res.resultingItems[0].booking.start, res.resultingItems[0].booking.end);
+              setNotice(`Čas ${res.releasedFrom} – ${res.releasedTo} bol uvoľnený pre verejnosť. Zvyšná časť (${keptStr}) zostala rezervovaná.`);
+            } else {
+              setNotice(`Termín ${res.releasedFrom} – ${res.releasedTo} bol kompletne uvoľnený pre verejnosť.`);
+            }
+          }}
           onClose={() => setDetail(null)}
           onDelete={(target) => setDeleting(target || detail)}
           onOpenSeriesOverview={(groupId) => setSeriesOverviewGroupId(groupId)}

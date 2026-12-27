@@ -17,6 +17,7 @@ import { formatDuration } from "@/lib/bookings/rolePolicy";
 import {
   createFullDayBlockAction,
   fetchSeriesBookingsAction,
+  releaseBookingSubSlotAction,
   updateBookingSubSlotsAction,
   type CreateFullDayBlockResult,
   type FullDayBlockConflictItem,
@@ -942,6 +943,12 @@ type DetailProps = {
   onOpenSeriesOverview?: (recurringGroupId: string) => void;
   onNavigateToDate?: (date: Date) => void;
   onSubSlotsUpdated?: (bookingId: string, subSlots: BookingSubSlot[]) => void;
+  onSubSlotReleased?: (result: {
+    originalBookingId: string;
+    releasedFrom: string;
+    releasedTo: string;
+    resultingItems: StaffBookingCalendarItem[];
+  }) => void;
 };
 
 export function BookingDetailDialog({
@@ -959,6 +966,7 @@ export function BookingDetailDialog({
   onOpenSeriesOverview,
   onNavigateToDate,
   onSubSlotsUpdated,
+  onSubSlotReleased,
 }: DetailProps) {
   useModalBackDismiss(true, onClose);
   const [activeItem, setActiveItem] = useState<DetailCalendarItem>(detailItem);
@@ -971,6 +979,8 @@ export function BookingDetailDialog({
     detailItem.kind === "staff-booking" && detailItem.booking.subSlots ? [...detailItem.booking.subSlots] : []
   );
   const [savingSubSlots, setSavingSubSlots] = useState(false);
+  const [releasingSubSlot, setReleasingSubSlot] = useState(false);
+  const [confirmReleaseIdx, setConfirmReleaseIdx] = useState<number | null>(null);
   const [subSlotsSuccess, setSubSlotsSuccess] = useState(false);
   const [subSlotsError, setSubSlotsError] = useState<string | null>(null);
 
@@ -987,6 +997,7 @@ export function BookingDetailDialog({
     setSubSlots(
       detailItem.kind === "staff-booking" && detailItem.booking.subSlots ? [...detailItem.booking.subSlots] : []
     );
+    setConfirmReleaseIdx(null);
     setSubSlotsSuccess(false);
     setSubSlotsError(null);
   }, [detailItem]);
@@ -1204,6 +1215,9 @@ export function BookingDetailDialog({
                                 ? [...slotItem.booking.subSlots]
                                 : []
                             );
+                            setConfirmReleaseIdx(null);
+                            setSubSlotsError(null);
+                            setSubSlotsSuccess(false);
                           }
                         }}
                         className={`relative min-h-[46px] sm:min-h-[50px] p-1 rounded-xl flex flex-col justify-between transition border text-left ${!isCurrentMonth
@@ -1377,74 +1391,215 @@ export function BookingDetailDialog({
                     <div className="space-y-2">
                       {subSlots.map((slot, idx) => {
                         const currentFromMin = parseTimeToMin(slot.from);
+                        const currentToMin = parseTimeToMin(slot.to);
                         // Available 'from' options: from bStartMin to bEndMin - 30
                         const fromOptions = allTimeOptions.filter(t => parseTimeToMin(t) < bEndMin);
                         // Available 'to' options: strictly greater than slot.from, up to bEndMin
                         const toOptions = allTimeOptions.filter(t => parseTimeToMin(t) > currentFromMin);
+                        const persistedSubSlots =
+                          activeItem.kind === "staff-booking" && activeItem.booking.subSlots
+                            ? activeItem.booking.subSlots
+                            : [];
+                        const isUnsavedBlankDraft = !slot.player.trim() && idx >= persistedSubSlots.length;
+                        const isConfirmingThisRow = confirmReleaseIdx === idx;
+
+                        const keptPreviewIntervals: string[] = [];
+                        if (currentFromMin > bStartMin) {
+                          keptPreviewIntervals.push(`${minToTime(bStartMin)}–${slot.from}`);
+                        }
+                        if (currentToMin < bEndMin) {
+                          keptPreviewIntervals.push(`${slot.to}–${minToTime(bEndMin)}`);
+                        }
 
                         return (
-                          <div key={idx} className="flex items-center gap-1.5 bg-white p-2 rounded-xl border border-amber-200/80 shadow-2xs">
-                            <div className="flex items-center gap-1 shrink-0">
-                              <select
-                                value={slot.from}
+                          <div key={idx} className="space-y-1.5">
+                            <div className={`flex items-center gap-1.5 bg-white p-2 rounded-xl border shadow-2xs transition ${isConfirmingThisRow ? "border-red-300 ring-2 ring-red-500/10" : "border-amber-200/80"}`}>
+                              <div className="flex items-center gap-1 shrink-0">
+                                <select
+                                  value={slot.from}
+                                  disabled={releasingSubSlot || savingSubSlots}
+                                  onChange={(e) => {
+                                    const newFrom = e.target.value;
+                                    const newFromMin = parseTimeToMin(newFrom);
+                                    const updated = [...subSlots];
+                                    let newTo = slot.to;
+                                    if (parseTimeToMin(newTo) <= newFromMin) {
+                                      newTo = minToTime(Math.min(bEndMin, newFromMin + 60));
+                                    }
+                                    updated[idx] = { ...updated[idx], from: newFrom, to: newTo };
+                                    setSubSlots(updated);
+                                    setConfirmReleaseIdx(null);
+                                  }}
+                                  className="w-[78px] rounded-lg border border-slate-200 bg-slate-50/70 px-1.5 py-1 text-xs font-bold text-slate-800 focus:border-amber-500 focus:bg-white focus:outline-hidden cursor-pointer disabled:opacity-50"
+                                >
+                                  {fromOptions.map((opt) => (
+                                    <option key={opt} value={opt}>
+                                      {opt}
+                                    </option>
+                                  ))}
+                                </select>
+                                <span className="text-xs text-slate-400 font-bold">–</span>
+                                <select
+                                  value={slot.to}
+                                  disabled={releasingSubSlot || savingSubSlots}
+                                  onChange={(e) => {
+                                    const updated = [...subSlots];
+                                    updated[idx] = { ...updated[idx], to: e.target.value };
+                                    setSubSlots(updated);
+                                    setConfirmReleaseIdx(null);
+                                  }}
+                                  className="w-[78px] rounded-lg border border-slate-200 bg-slate-50/70 px-1.5 py-1 text-xs font-bold text-slate-800 focus:border-amber-500 focus:bg-white focus:outline-hidden cursor-pointer disabled:opacity-50"
+                                >
+                                  {toOptions.map((opt) => (
+                                    <option key={opt} value={opt}>
+                                      {opt}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                              <input
+                                type="text"
+                                placeholder="Meno hráča / zverenca..."
+                                value={slot.player}
+                                disabled={releasingSubSlot || savingSubSlots}
                                 onChange={(e) => {
-                                  const newFrom = e.target.value;
-                                  const newFromMin = parseTimeToMin(newFrom);
                                   const updated = [...subSlots];
-                                  let newTo = slot.to;
-                                  if (parseTimeToMin(newTo) <= newFromMin) {
-                                    newTo = minToTime(Math.min(bEndMin, newFromMin + 60));
+                                  updated[idx] = { ...updated[idx], player: e.target.value };
+                                  setSubSlots(updated);
+                                }}
+                                className="flex-1 min-w-0 rounded-lg border border-slate-200 px-2 py-1 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:border-amber-500 focus:outline-hidden disabled:opacity-50"
+                              />
+                              <button
+                                type="button"
+                                disabled={releasingSubSlot || savingSubSlots}
+                                onClick={() => {
+                                  setSubSlotsError(null);
+                                  setSubSlotsSuccess(false);
+                                  if (isUnsavedBlankDraft) {
+                                    setSubSlots(subSlots.filter((_, i) => i !== idx));
+                                    setConfirmReleaseIdx(null);
+                                    return;
                                   }
-                                  updated[idx] = { ...updated[idx], from: newFrom, to: newTo };
-                                  setSubSlots(updated);
+                                  setConfirmReleaseIdx((prev) => (prev === idx ? null : idx));
                                 }}
-                                className="w-[78px] rounded-lg border border-slate-200 bg-slate-50/70 px-1.5 py-1 text-xs font-bold text-slate-800 focus:border-amber-500 focus:bg-white focus:outline-hidden cursor-pointer"
+                                className={`p-1 rounded-lg transition cursor-pointer shrink-0 disabled:opacity-50 ${
+                                  isConfirmingThisRow
+                                    ? "bg-red-100 text-red-700"
+                                    : "text-slate-400 hover:text-red-600 hover:bg-red-50"
+                                }`}
+                                title="Vymazať hráča a uvoľniť jeho čas do kalendára"
                               >
-                                {fromOptions.map((opt) => (
-                                  <option key={opt} value={opt}>
-                                    {opt}
-                                  </option>
-                                ))}
-                              </select>
-                              <span className="text-xs text-slate-400 font-bold">–</span>
-                              <select
-                                value={slot.to}
-                                onChange={(e) => {
-                                  const updated = [...subSlots];
-                                  updated[idx] = { ...updated[idx], to: e.target.value };
-                                  setSubSlots(updated);
-                                }}
-                                className="w-[78px] rounded-lg border border-slate-200 bg-slate-50/70 px-1.5 py-1 text-xs font-bold text-slate-800 focus:border-amber-500 focus:bg-white focus:outline-hidden cursor-pointer"
-                              >
-                                {toOptions.map((opt) => (
-                                  <option key={opt} value={opt}>
-                                    {opt}
-                                  </option>
-                                ))}
-                              </select>
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
                             </div>
-                            <input
-                              type="text"
-                              placeholder="Meno hráča / zverenca..."
-                              value={slot.player}
-                              onChange={(e) => {
-                                const updated = [...subSlots];
-                                updated[idx] = { ...updated[idx], player: e.target.value };
-                                setSubSlots(updated);
-                              }}
-                              className="flex-1 min-w-0 rounded-lg border border-slate-200 px-2 py-1 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:border-amber-500 focus:outline-hidden"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const updated = subSlots.filter((_, i) => i !== idx);
-                                setSubSlots(updated);
-                              }}
-                              className="p-1 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition cursor-pointer shrink-0"
-                              title="Odstrániť riadok"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
+
+                            {isConfirmingThisRow && (
+                              <div className="rounded-xl border border-red-200 bg-white p-3 text-xs shadow-xs space-y-2">
+                                <div className="text-slate-800 leading-relaxed">
+                                  <strong className="block font-bold text-red-700">
+                                    Uvoľniť čas {slot.from} – {slot.to} do kalendára pre verejnosť?
+                                  </strong>
+                                  {keptPreviewIntervals.length > 0 ? (
+                                    <span className="block mt-0.5 text-[11px] text-slate-600">
+                                      Čas <b>{slot.from}–{slot.to}</b> bude opäť voľný na rezerváciu. Zvyšné časti{" "}
+                                      <b>({keptPreviewIntervals.join(" a ")})</b> zostanú nepretržite rezervované.
+                                    </span>
+                                  ) : (
+                                    <span className="block mt-0.5 text-[11px] text-slate-600">
+                                      Tento čas pokrýva celú rezerváciu — kurt sa v čase <b>{slot.from}–{slot.to}</b> kompletne uvoľní pre verejnosť.
+                                    </span>
+                                  )}
+                                  {currentToMin - currentFromMin < 60 && (
+                                    <span className="block mt-1 text-[10.5px] font-semibold text-amber-700">
+                                      Poznámka: Bežní klienti si vedia rezervovať kurt minimálne na 1 hodinu (60 min.).
+                                    </span>
+                                  )}
+                                </div>
+
+                                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                                  <button
+                                    type="button"
+                                    disabled={releasingSubSlot}
+                                    onClick={async () => {
+                                      setSubSlotsError(null);
+                                      setSubSlotsSuccess(false);
+
+                                      const remaining = subSlots.filter((_, i) => i !== idx);
+                                      for (let i = 0; i < remaining.length; i++) {
+                                        const rem = remaining[i];
+                                        if (!rem.player.trim()) continue;
+                                        const rf = parseTimeToMin(rem.from);
+                                        const rt = parseTimeToMin(rem.to);
+                                        if (rt <= rf) {
+                                          setSubSlotsError(`Čas ukončenia (${rem.to}) musí byť neskorší ako začiatok (${rem.from}) pre hráča "${rem.player}".`);
+                                          return;
+                                        }
+                                        if (rf < currentToMin && rt > currentFromMin) {
+                                          setSubSlotsError(`Zostávajúci hráč "${rem.player}" (${rem.from}–${rem.to}) sa prekrýva s uvoľňovaným časom ${slot.from}–${slot.to}. Najprv upravte jeho čas.`);
+                                          return;
+                                        }
+                                      }
+
+                                      setReleasingSubSlot(true);
+                                      const res = await releaseBookingSubSlotAction({
+                                        bookingId: activeBooking.id,
+                                        releaseFrom: slot.from,
+                                        releaseTo: slot.to,
+                                        remainingSubSlots: remaining.filter((r) => r.player.trim().length > 0),
+                                      });
+                                      setReleasingSubSlot(false);
+
+                                      if (!res.success) {
+                                        setSubSlotsError(res.error || "Nepodarilo sa uvoľniť zvolený čas.");
+                                        return;
+                                      }
+
+                                      setConfirmReleaseIdx(null);
+                                      if (onSubSlotReleased) {
+                                        onSubSlotReleased(res);
+                                      } else {
+                                        onClose();
+                                      }
+                                    }}
+                                    className="inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-3 py-1.5 text-[11px] font-bold text-white shadow-2xs hover:bg-red-700 transition disabled:opacity-50 cursor-pointer"
+                                  >
+                                    {releasingSubSlot ? (
+                                      <>
+                                        <Loader2 className="h-3 w-3 animate-spin" />
+                                        <span>Uvoľňujem čas...</span>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <Trash2 className="h-3 w-3" />
+                                        <span>Uvoľniť {slot.from}–{slot.to} pre verejnosť</span>
+                                      </>
+                                    )}
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    disabled={releasingSubSlot}
+                                    onClick={() => {
+                                      setSubSlots(subSlots.filter((_, i) => i !== idx));
+                                      setConfirmReleaseIdx(null);
+                                    }}
+                                    className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+                                    title="Odstráni iba riadok z rozpisu; po kliknutí na Uložiť rozpis hráčov zostane kurt rezervovaný"
+                                  >
+                                    Iba zmazať meno z rozpisu
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    disabled={releasingSubSlot}
+                                    onClick={() => setConfirmReleaseIdx(null)}
+                                    className="rounded-lg px-2 py-1.5 text-[11px] font-semibold text-slate-500 hover:text-slate-800 transition cursor-pointer"
+                                  >
+                                    Zrušiť
+                                  </button>
+                                </div>
+                              </div>
+                            )}
                           </div>
                         );
                       })}
@@ -1466,7 +1621,7 @@ export function BookingDetailDialog({
                   <div className="flex justify-end pt-1">
                     <button
                       type="button"
-                      disabled={savingSubSlots}
+                      disabled={savingSubSlots || releasingSubSlot}
                       onClick={async () => {
                         setSavingSubSlots(true);
                         setSubSlotsError(null);

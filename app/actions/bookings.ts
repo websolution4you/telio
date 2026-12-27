@@ -2455,7 +2455,7 @@ export async function updateBookingSubSlotsAction(
             return { success: false, error: "Nemáte oprávnenie upravovať rozpis hráčov tejto rezervácie." };
         }
 
-        const db = getCoreDb();
+        const db = getCoreServiceDb();
         const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(bookingId);
         let query = db
             .from("bookings")
@@ -3085,6 +3085,295 @@ export async function createFullDayBlockAction(
             success: false,
             code: "DB_ERROR",
             error: "Nastala neočakávaná chyba pri vytváraní celodennej blokácie.",
+        };
+    }
+}
+
+export type ReleaseBookingSubSlotPayload = {
+    bookingId: string;
+    releaseFrom: string; // "HH:mm" (Europe/Bratislava)
+    releaseTo: string;   // "HH:mm" (Europe/Bratislava)
+    remainingSubSlots: BookingSubSlot[];
+};
+
+export type ReleaseBookingSubSlotResult =
+    | {
+        success: true;
+        originalBookingId: string;
+        releasedFrom: string;
+        releasedTo: string;
+        resultingItems: StaffBookingCalendarItem[];
+    }
+    | {
+        success: false;
+        error: string;
+    };
+
+function parseHalfHourTimeToMinutes(raw: unknown): number | null {
+    if (typeof raw !== "string") return null;
+    const trimmed = raw.trim();
+    const match = trimmed.match(/^([01]\d|2[0-3]):(00|30)$/);
+    if (!match) return null;
+    return Number(match[1]) * 60 + Number(match[2]);
+}
+
+export async function releaseBookingSubSlotAction(
+    payload: ReleaseBookingSubSlotPayload
+): Promise<ReleaseBookingSubSlotResult> {
+    try {
+        const authResult = await getVerifiedBookingCaller();
+        if (!authResult.ok) {
+            return { success: false, error: authResult.error };
+        }
+
+        const { caller } = authResult;
+        const isCallerAdmin = caller.role === "admin";
+        const isCallerNtcTeam = caller.role === "ntc_team";
+
+        if (!isCallerAdmin && !isCallerNtcTeam) {
+            return {
+                success: false,
+                error: "Nemáte oprávnenie uvoľňovať časové úseky hráčov tejto rezervácie.",
+            };
+        }
+
+        const bookingId = typeof payload?.bookingId === "string" ? payload.bookingId.trim() : "";
+        if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(bookingId)) {
+            return { success: false, error: "Neplatný identifikátor rezervácie." };
+        }
+
+        const relFromMin = parseHalfHourTimeToMinutes(payload?.releaseFrom);
+        const relToMin = parseHalfHourTimeToMinutes(payload?.releaseTo);
+        if (relFromMin === null || relToMin === null || relToMin <= relFromMin) {
+            return {
+                success: false,
+                error: "Neplatný uvoľňovaný časový úsek.",
+            };
+        }
+
+        const serviceDb = getCoreServiceDb();
+        const { data: booking, error: findError } = await serviceDb
+            .from("bookings")
+            .select("id, court_id, sport, notes, tenant_id, customer_name, customer_phone, start_at, end_at, status, user_id, price_eur")
+            .eq("tenant_id", TENANT_ID)
+            .eq("id", bookingId)
+            .maybeSingle();
+
+        if (findError || !booking || booking.tenant_id !== TENANT_ID) {
+            return { success: false, error: "Rezervácia nebola nájdená." };
+        }
+
+        if (booking.status !== "blocked") {
+            return {
+                success: false,
+                error: "Uvoľňovať pod-sloty hráčov je možné iba na interných rezerváciách (NTC Tím / Admin).",
+            };
+        }
+
+        if (isCallerNtcTeam && !isCallerAdmin) {
+            if (!isNtcTeamReservationBlockRow({ customerName: booking.customer_name, notes: booking.notes })) {
+                return {
+                    success: false,
+                    error: "Člen NTC tímu môže uvoľňovať časové úseky hráčov iba na termínoch vyhradených ako NTC Tím.",
+                };
+            }
+        }
+
+        const origStartDate = new Date(booking.start_at);
+        const origEndDate = new Date(booking.end_at);
+        if (!Number.isFinite(origStartDate.getTime()) || !Number.isFinite(origEndDate.getTime()) || origEndDate <= origStartDate) {
+            return { success: false, error: "Neplatný časový rozsah pôvodnej rezervácie." };
+        }
+
+        const startDayKey = getBratislavaDateKey(origStartDate);
+        const endDayKey = getBratislavaDateKey(origEndDate);
+        if (startDayKey !== endDayKey) {
+            return {
+                success: false,
+                error: "Rozdelenie pod-slotov je podporované iba pre jednodňové bloky.",
+            };
+        }
+
+        const startParts = getBratislavaDateParts(origStartDate);
+        const endParts = getBratislavaDateParts(origEndDate);
+        const bookingStartMin = startParts.hour * 60 + startParts.minute;
+        const bookingEndMin = endParts.hour * 60 + endParts.minute;
+
+        if (relFromMin < bookingStartMin || relToMin > bookingEndMin) {
+            return {
+                success: false,
+                error: `Uvoľňovaný čas (${payload.releaseFrom}–${payload.releaseTo}) je mimo trvania rezervácie.`,
+            };
+        }
+
+        let baseNotes: Record<string, unknown> = {};
+        try {
+            const parsed = typeof booking.notes === "string" ? JSON.parse(booking.notes) : (booking.notes || {});
+            if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+                baseNotes = { ...(parsed as Record<string, unknown>) };
+            }
+        } catch {
+            baseNotes = { notes: typeof booking.notes === "string" ? booking.notes : "" };
+        }
+
+        const rawRemaining = Array.isArray(payload.remainingSubSlots) ? payload.remainingSubSlots : [];
+        const leftSubSlots: BookingSubSlot[] = [];
+        const rightSubSlots: BookingSubSlot[] = [];
+
+        for (const s of rawRemaining) {
+            if (!s || typeof s.player !== "string" || !s.player.trim()) continue;
+            const sFromMin = parseHalfHourTimeToMinutes(s.from);
+            const sToMin = parseHalfHourTimeToMinutes(s.to);
+            const cleanPlayer = s.player.trim().slice(0, 120);
+            if (sFromMin === null || sToMin === null || sToMin <= sFromMin) {
+                return {
+                    success: false,
+                    error: `Neplatný časový úsek (${s.from}–${s.to}) pre hráča "${cleanPlayer}".`,
+                };
+            }
+            if (sFromMin < bookingStartMin || sToMin > bookingEndMin) {
+                return {
+                    success: false,
+                    error: `Hráč "${cleanPlayer}" (${s.from}–${s.to}) presahuje hranice pôvodnej rezervácie.`,
+                };
+            }
+            if (sFromMin < relToMin && sToMin > relFromMin) {
+                return {
+                    success: false,
+                    error: `Zostávajúci hráč "${cleanPlayer}" (${s.from}–${s.to}) zasahuje do uvoľňovaného času ${payload.releaseFrom}–${payload.releaseTo}. Najprv upravte jeho čas.`,
+                };
+            }
+            const cleanSlot: BookingSubSlot = {
+                from: s.from.trim(),
+                to: s.to.trim(),
+                player: cleanPlayer,
+            };
+            if (sToMin <= relFromMin) {
+                leftSubSlots.push(cleanSlot);
+            } else if (sFromMin >= relToMin) {
+                rightSubSlots.push(cleanSlot);
+            }
+        }
+
+        const releaseStartIso =
+            relFromMin === bookingStartMin
+                ? origStartDate.toISOString()
+                : createBratislavaIso(startDayKey, Math.floor(relFromMin / 60), relFromMin % 60);
+        const releaseEndIso =
+            relToMin === bookingEndMin
+                ? origEndDate.toISOString()
+                : createBratislavaIso(startDayKey, Math.floor(relToMin / 60), relToMin % 60);
+
+        const leftNotes = JSON.stringify({ ...baseNotes, subSlots: leftSubSlots });
+        const rightNotes = JSON.stringify({ ...baseNotes, subSlots: rightSubSlots });
+        const cancelledNotes = JSON.stringify({ ...baseNotes, subSlots: [] });
+
+        const { data: rpcRows, error: rpcError } = await serviceDb.rpc("ntc_release_booking_subslot", {
+            p_tenant_id: TENANT_ID,
+            p_booking_id: booking.id,
+            p_release_start: releaseStartIso,
+            p_release_end: releaseEndIso,
+            p_left_notes: leftNotes,
+            p_right_notes: rightNotes,
+            p_cancelled_notes: cancelledNotes,
+        });
+
+        if (rpcError) {
+            console.error("[releaseBookingSubSlotAction] RPC error:", rpcError);
+            const msg = rpcError.message || "";
+            if (msg.includes("ntc_release_booking_subslot")) {
+                return {
+                    success: false,
+                    error: "V databáze chýba funkcia ntc_release_booking_subslot. Spustite prosím SQL skript v Supabase.",
+                };
+            }
+            return {
+                success: false,
+                error: "Nepodarilo sa bezpečne uvoľniť zvolený časový úsek.",
+            };
+        }
+
+        const rowsArray = Array.isArray(rpcRows) ? rpcRows : [];
+        const userMap = new Map<string, StaffUserMeta>();
+        if (isCallerAdmin && booking.user_id) {
+            const { data: ownerData } = await serviceDb
+                .from("booking_users")
+                .select("id, role, card_number, name")
+                .eq("id", booking.user_id)
+                .maybeSingle();
+            if (ownerData) {
+                userMap.set(ownerData.id, {
+                    role: ownerData.role,
+                    cardNumber: ownerData.card_number || undefined,
+                    name: ownerData.name,
+                });
+            }
+        }
+
+        const resultingItems: StaffBookingCalendarItem[] = [];
+        for (const r of rowsArray) {
+            if (isCallerAdmin) {
+                const mapped = mapStaffBookingRowToCalendarItem(r, userMap, false);
+                if (mapped) resultingItems.push(mapped);
+            } else {
+                const mapped = mapNtcTeamEditableAdminRowToCalendarItem(r, false, caller.userId);
+                if (mapped) resultingItems.push(mapped);
+            }
+        }
+
+        try {
+            await logActivity({
+                action: "booking.sub_slot_release",
+                category: "bookings",
+                entityType: "booking",
+                entityId: booking.id,
+                entityName: `${booking.court_id || "kurt"} - ${booking.customer_name || "NTC Tím"}`,
+                description: `Uvoľnený pod-slot ${payload.releaseFrom.trim()}–${payload.releaseTo.trim()} z rezervácie (${startDayKey}); zachovaných blokov: ${resultingItems.length}`,
+                changes: {
+                    before: {
+                        startAt: booking.start_at,
+                        endAt: booking.end_at,
+                    },
+                    after: {
+                        releasedFrom: payload.releaseFrom.trim(),
+                        releasedTo: payload.releaseTo.trim(),
+                        resultingBlocks: resultingItems.map((i) => ({
+                            id: i.booking.id,
+                            start: i.booking.start,
+                            end: i.booking.end,
+                            subSlots: i.booking.subSlots,
+                        })),
+                    },
+                },
+                metadata: {
+                    updatedBy: caller.userId,
+                    updatedByRole: caller.role,
+                    releasedFrom: payload.releaseFrom.trim(),
+                    releasedTo: payload.releaseTo.trim(),
+                    resultingCount: resultingItems.length,
+                },
+                tenantId: booking.tenant_id,
+            });
+        } catch (logErr) {
+            console.warn("[releaseBookingSubSlotAction] Audit log warning:", logErr);
+        }
+
+        revalidatePath("/bookings");
+        revalidatePath("/newbookings");
+        revalidatePath("/dashboard/newbookings");
+
+        return {
+            success: true,
+            originalBookingId: booking.id,
+            releasedFrom: payload.releaseFrom.trim(),
+            releasedTo: payload.releaseTo.trim(),
+            resultingItems,
+        };
+    } catch (e: any) {
+        console.error("[releaseBookingSubSlotAction] Unexpected exception:", e);
+        return {
+            success: false,
+            error: "Nastala neočakávaná chyba pri uvoľňovaní časového úseku.",
         };
     }
 }
