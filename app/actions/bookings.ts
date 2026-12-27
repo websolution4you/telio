@@ -1397,6 +1397,9 @@ export async function deleteBookingAction(id: string, deleteEntireSeries = false
                 return { success: false, error: "Rezervácia nie je súčasťou platnej opakovanej série." };
             }
 
+            const nowIso = new Date().toISOString();
+            const isFullDayEventGroup = isCallerAdmin && Boolean(notesObj.isFullDayEventBlock);
+
             let seriesQuery = db
                 .from("bookings")
                 .select("id, user_id, notes, start_at, status")
@@ -1405,7 +1408,13 @@ export async function deleteBookingAction(id: string, deleteEntireSeries = false
                 .ilike("notes", `%${targetRecurringGroupId}%`)
                 .limit(2000);
 
-            if (!isCallerAdmin) {
+            if (isCallerAdmin) {
+                // Aj pri adminovi rušíme výhradne termíny, ktoré ešte nenastali (odohrané minulé termíny musia zostať v DB a histórii/logoch).
+                // Pri celodennej blokácii akcie umožníme odblokovať aj prebiehajúci dnešný deň (end_at > nowIso).
+                seriesQuery = isFullDayEventGroup
+                    ? seriesQuery.gt("end_at", nowIso)
+                    : seriesQuery.gt("start_at", nowIso);
+            } else {
                 const cancellationCutoffIso = new Date(Date.now() + deadlineHours * 60 * 60 * 1000).toISOString();
                 seriesQuery = seriesQuery.gt("start_at", cancellationCutoffIso);
                 seriesQuery = seriesQuery.eq("user_id", caller.userId);
@@ -1438,7 +1447,7 @@ export async function deleteBookingAction(id: string, deleteEntireSeries = false
             }
 
             if (matchingRows.length === 0) {
-                return { success: false, error: "V tejto sérii sa nenašli žiadne aktívne termíny na zrušenie." };
+                return { success: false, error: "V tejto sérii sa nenašli žiadne budúce termíny, ktoré by ešte nenastali." };
             }
 
             // Pre ne-admina overíme vlastníctvo, deadline a rescheduled pravidlo na VŠETKÝCH položkách, ktoré sa majú zrušiť.
@@ -1474,15 +1483,16 @@ export async function deleteBookingAction(id: string, deleteEntireSeries = false
                 category: "bookings",
                 entityType: "booking_series",
                 entityId: targetRecurringGroupId,
-                entityName: `Séria (${matchingIds.length} termínov)`,
-                description: `Zrušená celá séria (${matchingIds.length} rezervácií)`,
+                entityName: `Séria (${matchingIds.length} budúcich termínov)`,
+                description: `Zrušené budúce termíny série (${matchingIds.length} rezervácií; už odohrané minulé termíny zostali zachované)`,
                 changes: {
-                    before: { activeCount: matchingIds.length, status: "confirmed" },
-                    after: { status: "cancelled" }
+                    before: { activeFutureCount: matchingIds.length, status: "confirmed" },
+                    after: { status: "cancelled", pastBookingsPreserved: true }
                 },
                 metadata: {
                     recurringGroupId: targetRecurringGroupId,
                     deletedCount: matchingIds.length,
+                    pastBookingsPreserved: true,
                 },
                 level: "warning",
             });
@@ -1494,7 +1504,6 @@ export async function deleteBookingAction(id: string, deleteEntireSeries = false
                 success: true,
                 deletedCount: matchingIds.length,
                 cancelledSeries: true,
-                cancelledEntireGroup: isCallerAdmin,
                 cancelledIds: matchingIds,
             };
         }

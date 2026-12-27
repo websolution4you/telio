@@ -2142,14 +2142,13 @@ export default function NewBookingsCalendar({
     if (deleteEntireSeries && delBooking.recurringGroupId) {
       const rawCancelledIds = (result as { cancelledIds?: string[] }).cancelledIds;
       const cancelledIdSet = Array.isArray(rawCancelledIds) ? new Set(rawCancelledIds) : null;
-      const wipeEntireGroup = Boolean((result as { cancelledEntireGroup?: boolean }).cancelledEntireGroup);
+      const nowMs = Date.now();
       setItems((current) =>
         current.filter((item) => {
           if (item.kind === "public-occupied") return true;
           const b = item.booking;
-          if (cancelledIdSet && cancelledIdSet.has(b.id)) return false;
-          if (wipeEntireGroup && b.recurringGroupId === delBooking.recurringGroupId) return false;
-          return true;
+          if (cancelledIdSet) return !cancelledIdSet.has(b.id);
+          return !(b.recurringGroupId === delBooking.recurringGroupId && new Date(b.start).getTime() > nowMs);
         })
       );
     } else {
@@ -2160,7 +2159,7 @@ export default function NewBookingsCalendar({
     setDeleting(null);
     setDetail(null);
     if (deleteEntireSeries) {
-      setNotice(`Celá séria (${result.deletedCount || 1} termínov) bola úspešne zrušená.`);
+      setNotice(`Budúce termíny série (${result.deletedCount || 1}) boli zrušené. Už odohrané termíny zostali zachované.`);
     } else if (result.wallet && result.wallet.refunded) {
       setNotice(
         isSelf
@@ -3382,11 +3381,10 @@ export default function NewBookingsCalendar({
                 <button
                   type="button"
                   onClick={() => setFullDayBlockOpen(true)}
-                  className={`md:hidden inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-extrabold transition cursor-pointer shrink-0 ${
-                    isEmbeddedMobileApp
+                  className={`md:hidden inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-extrabold transition cursor-pointer shrink-0 ${isEmbeddedMobileApp
                       ? "border border-white/15 bg-white/10 text-white hover:bg-white/15"
                       : "border border-slate-300 bg-slate-900 text-white shadow-2xs hover:bg-slate-800"
-                  }`}
+                    }`}
                 >
                   <Lock className="h-3.5 w-3.5" />
                   <span>Akcia / deň</span>

@@ -1478,11 +1478,10 @@ export function BookingDetailDialog({
                                   }
                                   setConfirmReleaseIdx((prev) => (prev === idx ? null : idx));
                                 }}
-                                className={`p-1.5 rounded-lg transition cursor-pointer shrink-0 disabled:opacity-50 ${
-                                  isConfirmingThisRow
+                                className={`p-1.5 rounded-lg transition cursor-pointer shrink-0 disabled:opacity-50 ${isConfirmingThisRow
                                     ? "bg-red-100 text-red-700"
                                     : "text-slate-400 hover:text-red-600 hover:bg-red-50"
-                                }`}
+                                  }`}
                                 title="Vymazať hráča a uvoľniť jeho čas do kalendára"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
@@ -1895,7 +1894,7 @@ export function DeleteDialog({
                 onChange={() => setDeleteSeries(true)}
                 className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
               />
-              <span>Zrušiť <b>celú sériu</b> (všetky aktívne termíny)</span>
+              <span>Zrušiť <b>celú sériu</b> (iba budúce termíny, odohrané zostanú)</span>
             </label>
           </div>
         )}
@@ -2035,6 +2034,7 @@ export function SeriesOverviewDialog({
       : "Kurt");
 
   const activeBookings = seriesBookings.filter((b) => b.status !== "cancelled");
+  const upcomingActiveBookings = activeBookings.filter((b) => new Date(b.end).getTime() > Date.now());
   const cancelledBookings = seriesBookings.filter((b) => b.status === "cancelled");
   const firstBooking = seriesBookings[0];
   const lastBooking = seriesBookings[seriesBookings.length - 1];
@@ -2403,18 +2403,18 @@ export function SeriesOverviewDialog({
 
         {/* Footer Actions */}
         <div className="mt-4 pt-3 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-2.5">
-          {!canManageSeries ? (
+          {!canManageSeries || upcomingActiveBookings.length === 0 ? (
             <div />
           ) : confirmDeleteSeries ? (
             <div className="flex items-center gap-2 w-full sm:w-auto">
-              <span className="text-xs text-red-700 font-bold">Naozaj zrušiť celú sériu?</span>
+              <span className="text-xs text-red-700 font-bold">Zrušiť všetky budúce termíny série?</span>
               <button
                 type="button"
                 disabled={actionLoadingId === "all"}
                 onClick={handleDeleteAll}
                 className="rounded-xl bg-red-600 px-3 py-2 text-xs font-bold text-white hover:bg-red-700 transition cursor-pointer shadow-xs"
               >
-                {actionLoadingId === "all" ? "Ruším sériu..." : "Áno, zrušiť celú sériu"}
+                {actionLoadingId === "all" ? "Ruším budúce termíny..." : "Áno, zrušiť budúce"}
               </button>
               <button
                 type="button"
@@ -2430,7 +2430,7 @@ export function SeriesOverviewDialog({
               onClick={() => setConfirmDeleteSeries(true)}
               className="text-xs font-bold text-red-600 hover:text-red-700 hover:underline cursor-pointer py-1"
             >
-              Zrušiť celú sériu ({activeBookings.length} termínov)
+              Zrušiť budúce termíny série ({upcomingActiveBookings.length})
             </button>
           )}
 
