@@ -1684,7 +1684,7 @@ export function BookingDetailDialog({
 
         {canManage && (!isRescheduled || currentRole === "admin") && !isCancelled && canCancel && (
           <button onClick={() => onDelete(activeItem)} className={`${showRescheduleButton ? "mt-2.5" : "mt-4 sm:mt-5"} inline-flex w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50/80 px-4 py-2.5 text-xs font-bold text-red-700 transition hover:bg-red-100 sm:px-5 sm:text-sm cursor-pointer`}>
-            <Trash2 className="h-4 w-4" /> {isMaintenanceBlock ? "Odblokovať kurt" : "Zrušiť rezerváciu"}
+            <Trash2 className="h-4 w-4" /> {isMaintenanceBlock ? "Odblokovať kurt" : "Vymazať rezerváciu"}
           </button>
         )}
         {canManage && !isRescheduled && !isCancelled && !canCancel && currentRole !== "admin" && (
@@ -1875,12 +1875,23 @@ export function DeleteDialog({
     <div className="fixed inset-0 z-[130] flex items-center justify-center p-3 sm:p-4">
       <div className="absolute inset-0 bg-slate-950/40 backdrop-blur-sm" onClick={onCancel} />
       <div className="relative max-h-[90vh] w-full max-w-sm overflow-y-auto overscroll-contain rounded-3xl bg-white p-5 shadow-2xl sm:p-6">
-        <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-2xl bg-red-50 text-red-600 sm:h-12 sm:w-12">
-          <Trash2 className="h-5 w-5" />
+        <div className="mb-4 flex items-start justify-between gap-3">
+          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-red-50 text-red-600 sm:h-12 sm:w-12">
+            <Trash2 className="h-5 w-5" />
+          </div>
+          <button
+            type="button"
+            disabled={loading}
+            onClick={onCancel}
+            className="shrink-0 rounded-full p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 cursor-pointer disabled:opacity-50"
+            aria-label="Zavrieť"
+          >
+            <X className="h-5 w-5" />
+          </button>
         </div>
-        <h3 className="text-lg font-bold text-slate-950 sm:text-xl">Zrušiť rezerváciu?</h3>
+        <h3 className="text-lg font-bold text-slate-950 sm:text-xl">Vymazať rezerváciu?</h3>
         <p className="mt-2 text-xs leading-5 text-slate-600 sm:text-sm sm:leading-6">
-          Táto rezervácia bude označená ako zrušená. Naozaj chcete pokračovať?
+          Táto rezervácia bude vymazaná z kalendára. Naozaj chcete pokračovať?
         </p>
 
         {isSeries && (
@@ -1894,7 +1905,7 @@ export function DeleteDialog({
                 onChange={() => setDeleteSeries(false)}
                 className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
               />
-              <span>Zrušiť <b>iba tento jeden kurt / termín</b></span>
+              <span>Vymazať <b>iba tento jeden kurt / termín</b></span>
             </label>
             <label className="flex items-center gap-2.5 text-slate-800 cursor-pointer">
               <input
@@ -1904,7 +1915,7 @@ export function DeleteDialog({
                 onChange={() => setDeleteSeries(true)}
                 className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
               />
-              <span>Zrušiť <b>celú sériu</b> (iba budúce termíny, odohrané zostanú)</span>
+              <span>Vymazať <b>celú sériu</b> (iba budúce termíny, odohrané zostanú)</span>
             </label>
           </div>
         )}
@@ -1915,13 +1926,31 @@ export function DeleteDialog({
           </div>
         )}
         <div className="mt-5 grid grid-cols-2 gap-2.5 sm:mt-6 sm:gap-3">
-          <button onClick={onCancel} className="rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs font-bold text-slate-700 sm:px-4 sm:py-3 sm:text-sm">
+          <button
+            type="button"
+            disabled={loading}
+            onClick={onCancel}
+            className="rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 sm:px-4 sm:py-3 sm:text-sm cursor-pointer"
+          >
             Ponechať
           </button>
-          <button disabled={loading} onClick={() => onConfirm(deleteSeries)} className="rounded-xl bg-red-600 px-3.5 py-2.5 text-xs font-bold text-white transition hover:bg-red-700 disabled:opacity-50 sm:px-4 sm:py-3 sm:text-sm">
-            {loading ? "Rušenie..." : (deleteSeries ? "Zrušiť sériu" : "Zrušiť")}
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => onConfirm(deleteSeries)}
+            className="rounded-xl bg-red-600 px-3.5 py-2.5 text-xs font-bold text-white transition hover:bg-red-700 disabled:opacity-50 sm:px-4 sm:py-3 sm:text-sm cursor-pointer"
+          >
+            {loading ? "Mazanie..." : (deleteSeries ? "Vymazať sériu" : "Vymazať")}
           </button>
         </div>
+        <button
+          type="button"
+          disabled={loading}
+          onClick={onCancel}
+          className="mt-2.5 inline-flex w-full items-center justify-center rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs font-bold text-slate-700 transition hover:bg-slate-100 hover:text-slate-900 disabled:opacity-50 sm:px-4 sm:py-2.5 sm:text-sm cursor-pointer"
+        >
+          Zavrieť
+        </button>
       </div>
     </div>
   );
