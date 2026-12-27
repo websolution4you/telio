@@ -2140,14 +2140,16 @@ export default function NewBookingsCalendar({
       setWalletBalance(result.wallet.balanceEur);
     }
     if (deleteEntireSeries && delBooking.recurringGroupId) {
+      const rawCancelledIds = (result as { cancelledIds?: string[] }).cancelledIds;
+      const cancelledIdSet = Array.isArray(rawCancelledIds) ? new Set(rawCancelledIds) : null;
       const wipeEntireGroup = Boolean((result as { cancelledEntireGroup?: boolean }).cancelledEntireGroup);
-      const fromMs = new Date(delBooking.start).getTime();
       setItems((current) =>
         current.filter((item) => {
           if (item.kind === "public-occupied") return true;
           const b = item.booking;
-          if (b.recurringGroupId !== delBooking.recurringGroupId) return true;
-          return wipeEntireGroup ? false : new Date(b.start).getTime() < fromMs;
+          if (cancelledIdSet && cancelledIdSet.has(b.id)) return false;
+          if (wipeEntireGroup && b.recurringGroupId === delBooking.recurringGroupId) return false;
+          return true;
         })
       );
     } else {

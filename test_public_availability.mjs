@@ -814,7 +814,8 @@ test("R.14 & R.15 SOURCE-CONTRACT: Autorizácia a validácia fetchSeriesBookings
     assert.ok(deleteBody.includes("if (!isCallerAdmin && !isOwner)"), "Non-admin non-owner must be rejected before any series query or modification");
     assert.ok(deleteBody.includes("const targetRecurringGroupId = extractValidRecurringGroupIdFromNotes(booking.notes);"), "recurringGroupId must come from server-loaded target booking");
     assert.equal(deleteBody.includes(".like("), false, "deleteEntireSeries must NOT use unsafe .like()");
-    assert.ok(deleteBody.includes('.gte("start_at", booking.start_at)'), "Must preserve cancel from current booking forward semantics");
+    assert.equal(deleteBody.includes('.gte("start_at", booking.start_at)'), false, "Series cancel must cancel all active occurrences of the series, not only >= clicked date");
+    assert.ok(deleteBody.includes('seriesQuery = seriesQuery.gt("start_at", cancellationCutoffIso);'), "Non-admin series cancel must filter upcoming cancellable occurrences across the whole series");
     assert.ok(deleteBody.includes('seriesQuery = seriesQuery.eq("user_id", caller.userId);'), "Non-admin series selection must filter by caller.userId");
     assert.ok(deleteBody.includes("const ruleErr = checkNonAdminCancellationAllowed(item.start_at, item.parsedNotes);"), "Deadline and rescheduled rules must be checked on all matching series items before DB update");
 

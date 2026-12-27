@@ -1895,7 +1895,7 @@ export function DeleteDialog({
                 onChange={() => setDeleteSeries(true)}
                 className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
               />
-              <span>Zrušiť <b>celú sériu / celodennú akciu</b> naraz</span>
+              <span>Zrušiť <b>celú sériu</b> (všetky aktívne termíny)</span>
             </label>
           </div>
         )}

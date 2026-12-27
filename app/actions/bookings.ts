@@ -1324,7 +1324,7 @@ export async function deleteBookingAction(id: string, deleteEntireSeries = false
         const { caller } = authResult;
         const isCallerAdmin = caller.role === "admin";
 
-        const db = getCoreDb();
+        const db = getCoreServiceDb();
         const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
         let query = db
             .from("bookings")
@@ -1397,26 +1397,17 @@ export async function deleteBookingAction(id: string, deleteEntireSeries = false
                 return { success: false, error: "Rezervácia nie je súčasťou platnej opakovanej série." };
             }
 
-            if (!isCallerAdmin) {
-                const targetRuleError = checkNonAdminCancellationAllowed(booking.start_at, notesObj);
-                if (targetRuleError) {
-                    return { success: false, error: targetRuleError };
-                }
-            }
-
-            const isFullDayEventGroup = isCallerAdmin && Boolean(notesObj.isFullDayEventBlock);
             let seriesQuery = db
                 .from("bookings")
                 .select("id, user_id, notes, start_at, status")
                 .eq("tenant_id", TENANT_ID)
                 .neq("status", "cancelled")
-                .ilike("notes", `%${targetRecurringGroupId}%`);
-
-            if (!isFullDayEventGroup) {
-                seriesQuery = seriesQuery.gte("start_at", booking.start_at);
-            }
+                .ilike("notes", `%${targetRecurringGroupId}%`)
+                .limit(2000);
 
             if (!isCallerAdmin) {
+                const cancellationCutoffIso = new Date(Date.now() + deadlineHours * 60 * 60 * 1000).toISOString();
+                seriesQuery = seriesQuery.gt("start_at", cancellationCutoffIso);
                 seriesQuery = seriesQuery.eq("user_id", caller.userId);
             }
 
@@ -1484,7 +1475,7 @@ export async function deleteBookingAction(id: string, deleteEntireSeries = false
                 entityType: "booking_series",
                 entityId: targetRecurringGroupId,
                 entityName: `Séria (${matchingIds.length} termínov)`,
-                description: `Zrušená séria ${matchingIds.length} rezervácií od termínu ${booking.start_at?.slice(0, 10)}`,
+                description: `Zrušená celá séria (${matchingIds.length} rezervácií)`,
                 changes: {
                     before: { activeCount: matchingIds.length, status: "confirmed" },
                     after: { status: "cancelled" }
@@ -1499,7 +1490,13 @@ export async function deleteBookingAction(id: string, deleteEntireSeries = false
             revalidatePath("/bookings");
             revalidatePath("/newbookings");
             revalidatePath("/dashboard/newbookings");
-            return { success: true, deletedCount: matchingIds.length, cancelledSeries: true, cancelledEntireGroup: isFullDayEventGroup };
+            return {
+                success: true,
+                deletedCount: matchingIds.length,
+                cancelledSeries: true,
+                cancelledEntireGroup: isCallerAdmin,
+                cancelledIds: matchingIds,
+            };
         }
 
         if (!isCallerAdmin) {
