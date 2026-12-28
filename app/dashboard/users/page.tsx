@@ -21,26 +21,26 @@ export default async function UsersDirectoryPage() {
     <div className="min-h-screen bg-[#f4f7f5] text-slate-900" style={{ fontFamily: "var(--font-inter), sans-serif" }}>
       <NewBookingsHeader currentUser={session} activeTab="users" />
       <main className="px-4 py-6 text-slate-900 sm:px-6 lg:py-8">
-        {/* Mobile webview compatibility dummy first-child */}
-        <div className="hidden" aria-hidden="true" />
-        <div className="mx-auto max-w-[1500px]">
-          <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
-                Používatelia
-              </h1>
-              <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
-                Kompletný zoznam klientov, prehľad kreditov a detailná história rezervácií.
-              </p>
-            </div>
-            <div className="flex items-center gap-2.5">
-              <BackToCalendarButton />
-            </div>
+      {/* Mobile webview compatibility dummy first-child */}
+      <div className="hidden" aria-hidden="true" />
+      <div className="mx-auto max-w-[1500px]">
+        <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">
+              Používatelia
+            </h1>
+            <p className="mt-0.5 text-xs text-slate-500 sm:text-sm">
+              Kompletný zoznam klientov, prehľad kreditov a detailná história rezervácií.
+            </p>
           </div>
-
-          <AdminUsersDirectory />
+          <div className="flex items-center gap-2.5">
+            <BackToCalendarButton />
+          </div>
         </div>
-      </main>
-    </div>
-  );
+
+        <AdminUsersDirectory />
+      </div>
+    </main>
+  </div>
+);
 }

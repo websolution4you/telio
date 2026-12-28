@@ -198,15 +198,17 @@ export default function NewBookingsTransactions({ currentUser }: { currentUser: 
                         key={btn.id}
                         type="button"
                         onClick={() => setSelectedFilter(btn.id)}
-                        className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition duration-150 cursor-pointer ${active
+                        className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition duration-150 cursor-pointer ${
+                          active
                             ? "bg-slate-900 text-white shadow-xs"
                             : "border border-slate-200/90 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900"
-                          }`}
+                        }`}
                       >
                         <span>{btn.label}</span>
                         <span
-                          className={`rounded-md px-1.5 py-0.5 text-[10px] font-black ${active ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500"
-                            }`}
+                          className={`rounded-md px-1.5 py-0.5 text-[10px] font-black ${
+                            active ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500"
+                          }`}
                         >
                           {count}
                         </span>
@@ -229,16 +231,18 @@ export default function NewBookingsTransactions({ currentUser }: { currentUser: 
                     return (
                       <div
                         key={transaction.id}
-                        className={`flex items-center gap-3 px-5 py-4 sm:px-6 transition-colors ${isPending ? "bg-amber-50/40" : ""
-                          }`}
+                        className={`flex items-center gap-3 px-5 py-4 sm:px-6 transition-colors ${
+                          isPending ? "bg-amber-50/40" : ""
+                        }`}
                       >
                         <span
-                          className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${isPending
+                          className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${
+                            isPending
                               ? "bg-amber-100 text-amber-700"
                               : positive
-                                ? "bg-emerald-50 text-emerald-600"
-                                : "bg-red-50 text-red-600"
-                            }`}
+                              ? "bg-emerald-50 text-emerald-600"
+                              : "bg-red-50 text-red-600"
+                          }`}
                         >
                           {isPending ? (
                             <Clock className="h-5 w-5 animate-pulse text-amber-600" />
@@ -273,12 +277,13 @@ export default function NewBookingsTransactions({ currentUser }: { currentUser: 
                         </div>
                         <div className="text-right">
                           <strong
-                            className={`block whitespace-nowrap text-sm ${isPending
+                            className={`block whitespace-nowrap text-sm ${
+                              isPending
                                 ? "text-amber-700"
                                 : positive
-                                  ? "text-emerald-600"
-                                  : "text-red-600"
-                              }`}
+                                ? "text-emerald-600"
+                                : "text-red-600"
+                            }`}
                           >
                             {positive ? "+" : ""}{formatEur(transaction.amountEur)}
                           </strong>

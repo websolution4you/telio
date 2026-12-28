@@ -224,10 +224,11 @@ export default function NewBookingsAdminDashboard() {
                   key={p.id}
                   type="button"
                   onClick={() => setSelectedPeriod(p.id)}
-                  className={`cursor-pointer px-2.5 py-1.5 rounded-xl transition text-[11px] sm:text-xs ${selectedPeriod === p.id
+                  className={`cursor-pointer px-2.5 py-1.5 rounded-xl transition text-[11px] sm:text-xs ${
+                    selectedPeriod === p.id
                       ? "bg-white text-slate-950 shadow-2xs font-extrabold"
                       : "text-slate-500 hover:text-slate-900"
-                    }`}
+                  }`}
                 >
                   {p.label}
                 </button>
@@ -246,16 +247,18 @@ export default function NewBookingsAdminDashboard() {
                     setSelectedSport(s.id);
                     setSelectedCourtId("");
                   }}
-                  className={`cursor-pointer inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-bold border transition ${selectedSport === s.id
+                  className={`cursor-pointer inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-bold border transition ${
+                    selectedSport === s.id
                       ? "bg-emerald-600 border-emerald-600 text-white shadow-xs"
                       : "bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100"
-                    }`}
+                  }`}
                 >
                   <span>{s.icon}</span>
                   <span>{s.label}</span>
                   <span
-                    className={`text-[10px] px-1.5 py-0.2 rounded-md ${selectedSport === s.id ? "bg-emerald-700 text-emerald-100" : "bg-slate-200/80 text-slate-600"
-                      }`}
+                    className={`text-[10px] px-1.5 py-0.2 rounded-md ${
+                      selectedSport === s.id ? "bg-emerald-700 text-emerald-100" : "bg-slate-200/80 text-slate-600"
+                    }`}
                   >
                     {s.count}
                   </span>
@@ -352,16 +355,17 @@ export default function NewBookingsAdminDashboard() {
                         type="button"
                         onMouseEnter={() => cell && setHoveredCell(cell)}
                         onMouseLeave={() => setHoveredCell(null)}
-                        className={`h-7 rounded-md transition-all duration-150 hover:scale-110 hover:z-10 cursor-pointer ${pct === 0
+                        className={`h-7 rounded-md transition-all duration-150 hover:scale-110 hover:z-10 cursor-pointer ${
+                          pct === 0
                             ? "bg-slate-100/80 border border-slate-200/60"
                             : pct <= 25
-                              ? "bg-emerald-100/90 border border-emerald-200"
-                              : pct <= 50
-                                ? "bg-emerald-300 border border-emerald-400"
-                                : pct <= 75
-                                  ? "bg-emerald-500 border border-emerald-600 shadow-2xs"
-                                  : "bg-emerald-700 border border-emerald-800 shadow-xs"
-                          }`}
+                            ? "bg-emerald-100/90 border border-emerald-200"
+                            : pct <= 50
+                            ? "bg-emerald-300 border border-emerald-400"
+                            : pct <= 75
+                            ? "bg-emerald-500 border border-emerald-600 shadow-2xs"
+                            : "bg-emerald-700 border border-emerald-800 shadow-xs"
+                        }`}
                         title={`${day} ${hour}:00–${hour + 1}:00: ${pct}% vyťaženosť (${formatHeatmapDetail(cell, Boolean(selectedCourtId))})`}
                         aria-label={`${day} ${hour}:00–${hour + 1}:00: ${pct}% (${formatHeatmapDetail(cell, Boolean(selectedCourtId))})`}
                       />
@@ -415,12 +419,13 @@ export default function NewBookingsAdminDashboard() {
                     <div className="space-y-0.5">
                       <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80">
                         <div
-                          className={`h-full rounded-full transition-all duration-300 ${item.utilizationPercent >= 70
+                          className={`h-full rounded-full transition-all duration-300 ${
+                            item.utilizationPercent >= 70
                               ? "bg-emerald-600"
                               : item.utilizationPercent >= 40
-                                ? "bg-emerald-400"
-                                : "bg-amber-400"
-                            }`}
+                              ? "bg-emerald-400"
+                              : "bg-amber-400"
+                          }`}
                           style={{ width: `${item.utilizationPercent}%` }}
                         />
                       </div>
@@ -508,12 +513,13 @@ export default function NewBookingsAdminDashboard() {
                   <td className="px-5 py-4 text-slate-500">{court(item.courtId)}</td>
                   <td className="px-5 py-4">
                     <span
-                      className={`mx-auto grid h-8 w-8 place-items-center rounded-xl shadow-2xs ${item.status === "blocked"
+                      className={`mx-auto grid h-8 w-8 place-items-center rounded-xl shadow-2xs ${
+                        item.status === "blocked"
                           ? "bg-amber-100 text-amber-700"
                           : item.status === "cancelled"
-                            ? "bg-red-100 text-red-600"
-                            : "bg-emerald-100 text-emerald-700"
-                        }`}
+                          ? "bg-red-100 text-red-600"
+                          : "bg-emerald-100 text-emerald-700"
+                      }`}
                     >
                       {item.status === "blocked" ? (
                         <Wrench className="h-4 w-4" />
