@@ -2492,8 +2492,8 @@ const FULL_DAY_SPORT_OPTIONS: Array<{ id: SportType; label: string; courtsInfo: 
   { id: "squash", label: "Squash", courtsInfo: "4 kurty (07:00 – 22:00)" },
   {
     id: "tennis",
-    label: "Tenis indoor (iba Center 1 – 3)",
-    courtsInfo: "3 kurty: Center1, Center2, Center3 (07:00 – 22:00) • Kurt 1–3 zostávajú voľné",
+    label: "Tenis indoor",
+    courtsInfo: "3 kurty • Center 1 – 3 (07:00 – 22:00)",
     fullRow: true,
   },
 ];
