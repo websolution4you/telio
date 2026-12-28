@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, ArrowRight, Calendar, CalendarSync, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, Coins, CreditCard, List, Loader2, Lock, MessageSquare, Phone, Plus, Repeat, Sparkles, Trash2, User, Users, X } from "lucide-react";
 import type { Booking, BookingSubSlot, Court, SportType } from "@/lib/bookings/mockBookings";
 import {
@@ -2533,6 +2533,7 @@ export function FullDayBlockDialog({
   ]);
   const [blockType, setBlockType] = useState<string>(defaultCategory?.name || "Rezervácia Admin");
   const [categoryOpen, setCategoryOpen] = useState(false);
+  const categoryDropdownRef = useRef<HTMLDivElement | null>(null);
   const [eventTitle, setEventTitle] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [conflicts, setConflicts] = useState<FullDayBlockConflictItem[] | null>(null);
@@ -2543,6 +2544,31 @@ export function FullDayBlockDialog({
       document.body.style.overflow = "";
     };
   }, []);
+
+  useEffect(() => {
+    if (!categoryOpen) return;
+    const handlePointerDown = (event: MouseEvent | TouchEvent) => {
+      if (
+        categoryDropdownRef.current &&
+        !categoryDropdownRef.current.contains(event.target as Node)
+      ) {
+        setCategoryOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setCategoryOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("touchstart", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("touchstart", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [categoryOpen]);
 
   const selectedCategoryObj = useMemo(() => {
     const lower = blockType.toLowerCase();
@@ -2629,18 +2655,18 @@ export function FullDayBlockDialog({
           if (!loading) onClose();
         }}
       />
-      <div className="relative flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl">
+      <div className="relative flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl">
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-slate-100 p-4 sm:p-6">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-slate-900 text-white shadow-xs">
+        <div className="flex items-start justify-between gap-3 border-b border-slate-100 p-4 sm:px-6 sm:py-5">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-2xl bg-slate-900 text-white shadow-xs">
               <Lock className="h-4 w-4" />
             </div>
-            <div>
-              <h2 className="text-base sm:text-lg font-bold text-slate-950">
+            <div className="min-w-0">
+              <h2 className="text-base sm:text-lg font-bold text-slate-950 leading-snug">
                 Celodenná blokácia priestorov
               </h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-[11px] sm:text-xs text-slate-500 leading-snug">
                 Hromadné uzavretie kurtov pre podujatie alebo akciu v NTC.
               </p>
             </div>
@@ -2649,7 +2675,7 @@ export function FullDayBlockDialog({
             type="button"
             disabled={loading}
             onClick={onClose}
-            className="shrink-0 rounded-xl border border-slate-200 bg-white p-1.5 text-slate-400 hover:bg-slate-50 hover:text-slate-700 cursor-pointer"
+            className="shrink-0 rounded-xl border border-slate-200 bg-white p-1.5 text-slate-400 hover:bg-slate-50 hover:text-slate-700 transition active:scale-95 cursor-pointer"
             aria-label="Zavrieť"
           >
             <X className="h-4 w-4" />
@@ -2657,10 +2683,10 @@ export function FullDayBlockDialog({
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-3.5 sm:space-y-4">
           {/* 1. Dátum akcie */}
           <div>
-            <div className="flex items-center justify-between mb-1.5">
+            <div className="flex items-center justify-between gap-2 mb-1.5">
               <span className="text-xs font-bold text-slate-700">Termín akcie</span>
               <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-0.5 text-[11px] font-bold">
                 <button
@@ -2704,7 +2730,7 @@ export function FullDayBlockDialog({
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-bold text-slate-900 outline-none transition focus:border-slate-400 focus:bg-white"
               />
             ) : (
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-1 min-[400px]:grid-cols-2 gap-2.5">
                 <div>
                   <span className="block text-[11px] font-semibold text-slate-500 mb-1">Od</span>
                   <input
@@ -2738,57 +2764,22 @@ export function FullDayBlockDialog({
             )}
           </div>
 
-          {/* 2. Výber priestorov */}
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <span className="text-xs font-bold text-slate-700">Priestory na zablokovanie</span>
-              {!allSportsSelected && (
-                <button
-                  type="button"
-                  onClick={selectAllSports}
-                  className="text-[11px] font-bold text-slate-700 underline hover:text-slate-950 cursor-pointer"
-                >
-                  Vybrať celé NTC (všetkých 24 kurtov)
-                </button>
-              )}
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {FULL_DAY_SPORT_OPTIONS.map((opt) => {
-                const checked = selectedSports.includes(opt.id);
-                return (
-                  <label
-                    key={opt.id}
-                    className={`flex items-start gap-2.5 rounded-2xl border p-2.5 cursor-pointer transition select-none ${checked
-                      ? "border-slate-900 bg-slate-900/[0.04] text-slate-950 shadow-2xs"
-                      : "border-slate-200 bg-slate-50/70 text-slate-500 hover:bg-slate-100/70"
-                      }`}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      onChange={() => toggleSport(opt.id)}
-                      className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-slate-900 cursor-pointer"
-                    />
-                    <div className="min-w-0">
-                      <span className="block text-xs font-bold leading-tight">{opt.label}</span>
-                      <span className="block text-[10.5px] text-slate-500 mt-0.5">{opt.courtsInfo}</span>
-                    </div>
-                  </label>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* 3. Kategória a Názov akcie */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="relative">
+          {/* 2. Kategória (farba) a Názov akcie — umiestnené v hornej časti modalu, aby rozbalený dropdown mal vždy dostatok miesta a nikdy sa neorezal */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
+            <div ref={categoryDropdownRef} className="relative">
               <span className="mb-1.5 block text-xs font-bold text-slate-700">Kategória (farba)</span>
               <button
                 type="button"
+                aria-expanded={categoryOpen}
+                aria-haspopup="listbox"
                 onClick={() => setCategoryOpen((p) => !p)}
-                className="flex w-full items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-bold text-slate-900 hover:bg-white cursor-pointer"
+                className={`flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-xs font-bold text-slate-900 transition cursor-pointer ${
+                  categoryOpen
+                    ? "border-slate-400 bg-white ring-2 ring-slate-900/5"
+                    : "border-slate-200 bg-slate-50 hover:bg-white"
+                }`}
               >
-                <span className="flex items-center gap-2 truncate">
+                <span className="flex items-center gap-2 min-w-0">
                   <span
                     className="h-3.5 w-3.5 rounded border shrink-0"
                     style={{
@@ -2798,31 +2789,43 @@ export function FullDayBlockDialog({
                   />
                   <span className="truncate">{selectedCategoryObj?.name || blockType}</span>
                 </span>
-                <ChevronDown className={`h-4 w-4 text-slate-400 shrink-0 transition-transform ${categoryOpen ? "rotate-180" : ""}`} />
+                <ChevronDown className={`h-4 w-4 text-slate-400 shrink-0 transition-transform duration-150 ${categoryOpen ? "rotate-180 text-slate-700" : ""}`} />
               </button>
 
               {categoryOpen && (
-                <div className="absolute left-0 right-0 z-50 mt-1 max-h-52 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl">
-                  {availableCategories.map((cat) => (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      onClick={() => {
-                        setBlockType(cat.name);
-                        setCategoryOpen(false);
-                      }}
-                      className={`flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-semibold text-left cursor-pointer ${cat.name.toLowerCase() === blockType.toLowerCase()
-                        ? "bg-slate-100 text-slate-950 font-bold"
-                        : "text-slate-700 hover:bg-slate-50"
+                <div
+                  role="listbox"
+                  className="absolute left-0 right-0 top-full z-50 mt-1.5 max-h-48 sm:max-h-56 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xl ring-1 ring-slate-950/5"
+                >
+                  {availableCategories.map((cat) => {
+                    const isSelected = cat.name.toLowerCase() === blockType.toLowerCase();
+                    return (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        role="option"
+                        aria-selected={isSelected}
+                        onClick={() => {
+                          setBlockType(cat.name);
+                          setCategoryOpen(false);
+                        }}
+                        className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-xs text-left transition cursor-pointer ${
+                          isSelected
+                            ? "bg-slate-100 text-slate-950 font-bold"
+                            : "text-slate-700 font-semibold hover:bg-slate-50"
                         }`}
-                    >
-                      <span
-                        className="h-3.5 w-3.5 rounded border shrink-0"
-                        style={{ backgroundColor: cat.color, borderColor: cat.border }}
-                      />
-                      <span className="truncate">{cat.name}</span>
-                    </button>
-                  ))}
+                      >
+                        <span className="flex items-center gap-2 min-w-0">
+                          <span
+                            className="h-3.5 w-3.5 rounded border shrink-0"
+                            style={{ backgroundColor: cat.color, borderColor: cat.border }}
+                          />
+                          <span className="truncate">{cat.name}</span>
+                        </span>
+                        {isSelected && <Check className="h-3.5 w-3.5 shrink-0 text-slate-900" />}
+                      </button>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -2837,6 +2840,47 @@ export function FullDayBlockDialog({
                 maxLength={120}
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-900 outline-none transition focus:border-slate-400 focus:bg-white"
               />
+            </div>
+          </div>
+
+          {/* 3. Výber priestorov */}
+          <div>
+            <div className="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
+              <span className="text-xs font-bold text-slate-700">Priestory na zablokovanie</span>
+              {!allSportsSelected && (
+                <button
+                  type="button"
+                  onClick={selectAllSports}
+                  className="text-[11px] font-bold text-slate-700 underline hover:text-slate-950 cursor-pointer"
+                >
+                  Vybrať celé NTC (všetkých 24 kurtov)
+                </button>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {FULL_DAY_SPORT_OPTIONS.map((opt) => {
+                const checked = selectedSports.includes(opt.id);
+                return (
+                  <label
+                    key={opt.id}
+                    className={`flex items-start gap-2 sm:gap-2.5 rounded-2xl border p-2 sm:p-2.5 cursor-pointer transition select-none ${checked
+                      ? "border-slate-900 bg-slate-900/[0.04] text-slate-950 shadow-2xs"
+                      : "border-slate-200 bg-slate-50/70 text-slate-500 hover:bg-slate-100/70"
+                      }`}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggleSport(opt.id)}
+                      className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 accent-slate-900 cursor-pointer"
+                    />
+                    <div className="min-w-0">
+                      <span className="block text-xs font-bold leading-tight">{opt.label}</span>
+                      <span className="block text-[10px] sm:text-[10.5px] leading-snug text-slate-500 mt-0.5">{opt.courtsInfo}</span>
+                    </div>
+                  </label>
+                );
+              })}
             </div>
           </div>
 
@@ -2902,12 +2946,12 @@ export function FullDayBlockDialog({
 
         {/* Footer */}
         {!conflicts && (
-          <div className="flex items-center justify-end gap-2.5 border-t border-slate-100 bg-slate-50/70 px-4 py-3.5 sm:px-6">
+          <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 sm:gap-2.5 border-t border-slate-100 bg-slate-50/70 px-4 py-3 sm:px-6 sm:py-3.5">
             <button
               type="button"
               disabled={loading}
               onClick={onClose}
-              className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              className="w-full sm:w-auto rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition active:scale-[0.98] cursor-pointer"
             >
               Zrušiť
             </button>
@@ -2915,7 +2959,7 @@ export function FullDayBlockDialog({
               type="button"
               disabled={loading || selectedSports.length === 0}
               onClick={() => void executeBlock("auto")}
-              className="flex items-center gap-2 rounded-xl bg-slate-950 px-5 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+              className="flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-slate-950 px-5 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-slate-800 transition active:scale-[0.98] disabled:opacity-50 cursor-pointer"
             >
               {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Lock className="h-3.5 w-3.5" />}
               <span>{loading ? "Blokujem priestory..." : "Zablokovať vybrané priestory"}</span>
