@@ -1,8 +1,8 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeft, Receipt } from "lucide-react";
+import { Receipt } from "lucide-react";
 import { getSession } from "@/lib/auth/bookingAuth";
 import AdminTransactions from "@/components/newbookings/AdminTransactions";
+import BackToCalendarButton from "@/components/newbookings/BackToCalendarButton";
 import NewBookingsHeader from "@/components/newbookings/NewBookingsHeader";
 
 export const dynamic = "force-dynamic";
@@ -42,13 +42,7 @@ export default async function AdminTransactionsPage() {
             </div>
           </div>
           <div className="flex items-center gap-2.5">
-            <Link
-              href="/newbookings"
-              className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs sm:text-sm font-bold text-slate-700 shadow-xs transition hover:bg-slate-50"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              Späť na kalendár
-            </Link>
+            <BackToCalendarButton />
           </div>
         </div>
         <AdminTransactions />

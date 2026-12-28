@@ -13,6 +13,7 @@ import { toOwnBookingCalendarItem } from "@/lib/bookings/publicAvailability";
 import { getBratislavaDateKey } from "@/lib/bookings/rolePolicy";
 import { useModalBackDismiss } from "@/lib/hooks/useModalBackDismiss";
 import { BookingDetailDialog, DeleteDialog, SeriesOverviewDialog, formatCourtDisplayName, type DetailCalendarItem } from "./NewBookingDialogs";
+import BackToCalendarButton from "./BackToCalendarButton";
 import NewBookingsAdminDashboard from "./NewBookingsAdminDashboard";
 
 type BookingItem = {
@@ -477,13 +478,7 @@ function UserDashboardPage({ currentUser }: { currentUser: SessionPayload }) {
             Tvoje rezervácie a osobná športová štatistika.
           </p>
           <div className="mt-3.5 flex items-center justify-center">
-            <Link
-              href="/newbookings"
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-200/90 bg-white px-3.5 py-2 text-xs sm:text-sm font-bold text-slate-700 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50 cursor-pointer"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              Späť na kalendár
-            </Link>
+            <BackToCalendarButton compact />
           </div>
         </div>
         {error && <button onClick={() => setError("")} className="mb-5 w-full rounded-2xl border border-red-200 bg-red-50 p-4 text-left text-sm font-semibold text-red-700">{error}</button>}

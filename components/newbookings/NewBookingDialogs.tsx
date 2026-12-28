@@ -1827,7 +1827,7 @@ export function RescheduleConfirmDialog({
             type="button"
             onClick={onCancel}
             disabled={loading}
-            className="flex-1 rounded-xl border border-slate-200 py-3 text-xs font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 sm:text-sm"
+            className="flex-1 rounded-xl border border-slate-200 py-3 text-xs font-bold text-slate-700 transition-all duration-150 hover:bg-slate-50 active:scale-[0.95] active:translate-y-[1px] active:bg-slate-100 disabled:opacity-50 sm:text-sm cursor-pointer"
           >
             Späť do kalendára
           </button>

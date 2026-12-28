@@ -1,8 +1,7 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
 import { getSession } from "@/lib/auth/bookingAuth";
 import AdminPricelistManager from "@/components/newbookings/AdminPricelistManager";
+import BackToCalendarButton from "@/components/newbookings/BackToCalendarButton";
 import NewBookingsHeader from "@/components/newbookings/NewBookingsHeader";
 
 export const metadata = {
@@ -27,13 +26,7 @@ export default async function PricingPage() {
                 Správa sezónnych cenníkov, časových pásiem a sadzieb pre jednotlivé športy v NTC.
               </p>
             </div>
-            <Link
-              href="/newbookings"
-              className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs sm:text-sm font-bold text-slate-700 shadow-xs transition hover:bg-slate-50 self-start sm:self-auto"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              Späť na kalendár
-            </Link>
+            <BackToCalendarButton className="self-start sm:self-auto" />
           </div>
 
           <AdminPricelistManager />
