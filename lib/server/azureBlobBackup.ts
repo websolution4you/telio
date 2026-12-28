@@ -3,6 +3,13 @@ import { logActivity } from "@/lib/server/auditLog";
 
 const TENANT_ID = process.env.NEXT_PUBLIC_TENANT_ID || "595cbb6c-1019-41ae-b1c2-a60c13c8dcdf";
 
+/**
+ * Dočasné pozastavenie denného exportu logov do Azure Blob Storage.
+ * Pre opätovné zapnutie nastav `AZURE_BACKUP_PAUSED=false` v prostredí (alebo zmeň predvolenú hodnotu na `false`)
+ * a vráť cron `{ "path": "/api/cron/backup-logs", "schedule": "0 3 * * *" }` do `vercel.json`.
+ */
+export const IS_AZURE_BACKUP_PAUSED = process.env.AZURE_BACKUP_PAUSED !== "false";
+
 export interface AzureUploadResult {
   blobName: string;
   blobUrl: string;
@@ -78,10 +85,21 @@ export async function uploadJsonToAzureBlob(
  */
 export async function runDailyAzureLogsBackup(targetDateStr?: string): Promise<{
   success: boolean;
+  paused?: boolean;
   dateKey: string;
   uploads: AzureUploadResult[];
   errors: string[];
 }> {
+  if (IS_AZURE_BACKUP_PAUSED) {
+    return {
+      success: true,
+      paused: true,
+      dateKey: targetDateStr || "",
+      uploads: [],
+      errors: [],
+    };
+  }
+
   const containerSasUrl =
     process.env.AZURE_LOGS_CONTAINER_URL ||
     process.env.AZURE_STORAGE_SAS_URL ||

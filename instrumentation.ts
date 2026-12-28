@@ -1,4 +1,16 @@
+/**
+ * Dočasné pozastavenie serverovej telemetrie Azure Application Insights.
+ * Pre opätovné zapnutie nastav `AZURE_APPINSIGHTS_PAUSED=false` v prostredí
+ * (alebo zmeň predvolenú hodnotu nižšie na `false`).
+ */
+const IS_AZURE_APPINSIGHTS_PAUSED =
+  process.env.AZURE_APPINSIGHTS_PAUSED !== "false";
+
 export async function register() {
+  if (IS_AZURE_APPINSIGHTS_PAUSED) {
+    return;
+  }
+
   // Only initialize telemetry in the Node.js server runtime
   if (process.env.NEXT_RUNTIME === "nodejs") {
     const connectionString = process.env.APPLICATIONINSIGHTS_CONNECTION_STRING;
@@ -30,6 +42,10 @@ export async function register() {
 }
 
 export async function onRequestError(err: unknown) {
+  if (IS_AZURE_APPINSIGHTS_PAUSED) {
+    return;
+  }
+
   try {
     if (process.env.NEXT_RUNTIME === "nodejs" && process.env.APPLICATIONINSIGHTS_CONNECTION_STRING) {
       const { trace, SpanStatusCode } = await import("@opentelemetry/api");

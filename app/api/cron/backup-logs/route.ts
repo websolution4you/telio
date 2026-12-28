@@ -40,6 +40,14 @@ export async function GET(request: Request) {
 
   const result = await runDailyAzureLogsBackup(targetDate);
 
+  if (result.paused) {
+    return NextResponse.json({
+      paused: true,
+      message: "Daily backup to Azure Blob Storage is temporarily paused",
+      result,
+    });
+  }
+
   if (!result.success) {
     return NextResponse.json(
       {
