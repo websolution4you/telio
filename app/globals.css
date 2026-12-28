@@ -134,8 +134,13 @@ body {
 
 /* Selection */
 ::selection {
-  background: rgba(0, 255, 209, 0.2);
-  color: #fff;
+  background-color: #2563eb;
+  color: #ffffff;
+}
+
+::-moz-selection {
+  background-color: #2563eb;
+  color: #ffffff;
 }
 
 /* Animations */
