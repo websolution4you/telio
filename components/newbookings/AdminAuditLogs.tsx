@@ -126,7 +126,9 @@ export default function AdminAuditLogs() {
     try {
       const res = await fetch("/api/cron/backup-logs", { method: "POST" });
       const data = await res.json();
-      if (res.ok && data.result?.success) {
+      if (data.paused || data.result?.paused) {
+        setAzureFeedback("⏸️ Zálohovanie do Azure je momentálne dočasne pozastavené.");
+      } else if (res.ok && data.result?.success) {
         setAzureFeedback(
           `✅ Záloha do Azure bola úspešne odoslaná (${data.result.uploads.map((u: any) => u.blobName).join(", ")})`
         );

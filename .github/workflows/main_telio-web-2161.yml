@@ -4,9 +4,11 @@
 name: Build and deploy Node.js app to Azure Web App - telio-web-2161
 
 on:
-  push:
-    branches:
-      - 'main'
+  # Dočasne pozastavený automatický deploy na Azure Web App pri pushnutí do `main`.
+  # Pre obnovenie odkomentuj blok `push:` nižšie:
+  # push:
+  #   branches:
+  #     - 'main'
   workflow_dispatch:
 
 jobs:
