@@ -2487,11 +2487,15 @@ export function SeriesOverviewDialog({
   );
 }
 
-const FULL_DAY_SPORT_OPTIONS: Array<{ id: SportType; label: string; courtsInfo: string }> = [
+const FULL_DAY_SPORT_OPTIONS: Array<{ id: SportType; label: string; courtsInfo: string; fullRow?: boolean }> = [
   { id: "badminton", label: "Bedminton", courtsInfo: "10 kurtov (07:00 – 22:00)" },
   { id: "squash", label: "Squash", courtsInfo: "4 kurty (07:00 – 22:00)" },
-  { id: "tennis", label: "Tenis indoor", courtsInfo: "6 kurtov (07:00 – 22:00)" },
-  { id: "tennis-clay", label: "Tenis antuka", courtsInfo: "4 dvorce (07:00/08:00 – 22:00/16:30)" },
+  {
+    id: "tennis",
+    label: "Tenis indoor (iba Center 1 – 3)",
+    courtsInfo: "3 kurty: Center1, Center2, Center3 (07:00 – 22:00) • Kurt 1–3 zostávajú voľné",
+    fullRow: true,
+  },
 ];
 
 export function FullDayBlockDialog({
@@ -2529,7 +2533,6 @@ export function FullDayBlockDialog({
     "badminton",
     "squash",
     "tennis",
-    "tennis-clay",
   ]);
   const [blockType, setBlockType] = useState<string>(defaultCategory?.name || "Rezervácia Admin");
   const [categoryOpen, setCategoryOpen] = useState(false);
@@ -2853,20 +2856,23 @@ export function FullDayBlockDialog({
                   onClick={selectAllSports}
                   className="text-[11px] font-bold text-slate-700 underline hover:text-slate-950 cursor-pointer"
                 >
-                  Vybrať celé NTC (všetkých 24 kurtov)
+                  Vybrať všetky priestory (17 kurtov)
                 </button>
               )}
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-2">
               {FULL_DAY_SPORT_OPTIONS.map((opt) => {
                 const checked = selectedSports.includes(opt.id);
                 return (
                   <label
                     key={opt.id}
-                    className={`flex items-start gap-2 sm:gap-2.5 rounded-2xl border p-2 sm:p-2.5 cursor-pointer transition select-none ${checked
-                      ? "border-slate-900 bg-slate-900/[0.04] text-slate-950 shadow-2xs"
-                      : "border-slate-200 bg-slate-50/70 text-slate-500 hover:bg-slate-100/70"
-                      }`}
+                    className={`flex items-start gap-2 sm:gap-2.5 rounded-2xl border p-2.5 cursor-pointer transition select-none ${
+                      opt.fullRow ? "min-[420px]:col-span-2" : ""
+                    } ${
+                      checked
+                        ? "border-slate-900 bg-slate-900/[0.04] text-slate-950 shadow-2xs"
+                        : "border-slate-200 bg-slate-50/70 text-slate-500 hover:bg-slate-100/70"
+                    }`}
                   >
                     <input
                       type="checkbox"
@@ -2876,7 +2882,7 @@ export function FullDayBlockDialog({
                     />
                     <div className="min-w-0">
                       <span className="block text-xs font-bold leading-tight">{opt.label}</span>
-                      <span className="block text-[10px] sm:text-[10.5px] leading-snug text-slate-500 mt-0.5">{opt.courtsInfo}</span>
+                      <span className="block text-[10.5px] leading-snug text-slate-500 mt-0.5">{opt.courtsInfo}</span>
                     </div>
                   </label>
                 );

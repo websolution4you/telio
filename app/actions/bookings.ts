@@ -2675,15 +2675,10 @@ export type CreateFullDayBlockResult =
         conflicts?: FullDayBlockConflictItem[];
     };
 
-const ALLOWED_BLOCK_SPORTS: SportType[] = ["badminton", "squash", "tennis", "tennis-clay"];
+const ALLOWED_BLOCK_SPORTS: SportType[] = ["badminton", "squash", "tennis"];
+const FULL_DAY_TENNIS_CENTER_COURT_IDS = new Set(["tennis-1", "tennis-2", "tennis-3"]);
 
-function getCourtDayWindow(courtId: string, dayStr: string): { startIso: string; endIso: string } {
-    if (courtId === "tennis-clay-10" || courtId === "tennis-clay-11") {
-        return {
-            startIso: createBratislavaIso(dayStr, 8, 0),
-            endIso: createBratislavaIso(dayStr, 16, 30),
-        };
-    }
+function getCourtDayWindow(_courtId: string, dayStr: string): { startIso: string; endIso: string } {
     return {
         startIso: createBratislavaIso(dayStr, ntcOpeningHours.startHour, 0),
         endIso: createBratislavaIso(dayStr, ntcOpeningHours.endHour, 0),
@@ -2749,7 +2744,13 @@ export async function createFullDayBlockAction(
             };
         }
 
-        const targetCourts = ntcCourts.filter((c) => selectedSports.includes(c.sport));
+        const targetCourts = ntcCourts.filter((c) => {
+            if (!selectedSports.includes(c.sport)) return false;
+            if (c.sport === "tennis") {
+                return FULL_DAY_TENNIS_CENTER_COURT_IDS.has(c.id);
+            }
+            return true;
+        });
         if (targetCourts.length === 0) {
             return {
                 success: false,
