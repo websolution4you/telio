@@ -138,7 +138,7 @@ export default function Pricing() {
 
               {/* Note if exists */}
               {plan.note && (
-                <div className="mt-auto mb-4 text-[10px] sm:text-[11px] text-center italic" 
+                <div className="mt-auto mb-4 text-[10px] sm:text-[11px] text-center italic"
                   style={{ color: "var(--text-muted)", opacity: 0.8, background: "rgba(0,0,0,0.15)", padding: "10px 14px", borderRadius: "12px", border: "1px solid var(--border)" }}>
                   {plan.note}
                 </div>
