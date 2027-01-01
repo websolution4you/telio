@@ -75,7 +75,7 @@ const FAQ_CONTENT = {
 export default function Faq() {
   const sectionRef = useRef<HTMLDivElement>(null);
   const [inView, setInView] = useState(false);
-  const [openIndex, setOpenIndex] = useState<number | null>(0);
+  const [openIndex, setOpenIndex] = useState<number | null>(null);
   const { lang } = useLang();
 
   useEffect(() => {
@@ -110,16 +110,13 @@ export default function Faq() {
         }}
       />
 
-      <div
-        className="relative"
-        style={{ maxWidth: "56rem", margin: "0 auto", padding: "0 1.5rem" }}
-      >
+      <div className="relative mx-auto max-w-4xl px-4 sm:px-6">
         {/* Header */}
         <div
           className={`flex flex-col items-center text-center transition-all duration-700 ${
             inView ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"
           }`}
-          style={{ marginBottom: "3.5rem" }}
+          style={{ marginBottom: "clamp(2.25rem, 5vw, 3.5rem)" }}
         >
           <div
             className="inline-block text-xs font-semibold tracking-widest uppercase px-4 py-2 rounded-lg"
@@ -127,7 +124,7 @@ export default function Faq() {
               color: "var(--cyan)",
               background: "rgba(0,255,209,0.07)",
               border: "1px solid rgba(0,255,209,0.18)",
-              marginBottom: "1.5rem",
+              marginBottom: "1.25rem",
             }}
           >
             {copy.badge}
@@ -135,7 +132,7 @@ export default function Faq() {
           <h2
             className="font-extrabold text-white"
             style={{
-              fontSize: "clamp(2rem, 4.5vw, 3.35rem)",
+              fontSize: "clamp(1.85rem, 4.5vw, 3.35rem)",
               letterSpacing: "-0.03em",
               lineHeight: 1.12,
               marginBottom: "1.1rem",
@@ -146,7 +143,7 @@ export default function Faq() {
             <span className="text-gradient">{copy.h2b}</span>
           </h2>
           <p
-            className="max-w-xl text-sm sm:text-base"
+            className="max-w-3xl px-2 text-sm sm:text-base lg:whitespace-nowrap"
             style={{ color: "var(--text-muted)", lineHeight: 1.7 }}
           >
             {copy.sub}
@@ -200,11 +197,11 @@ export default function Faq() {
                     setOpenIndex((prev) => (prev === idx ? null : idx))
                   }
                   aria-expanded={isOpen}
-                  className="relative z-10 w-full flex items-center justify-between gap-4 text-left px-5 py-4 sm:px-7 sm:py-5 cursor-pointer select-none"
+                  className="relative z-10 w-full flex items-center justify-between gap-3 sm:gap-4 text-left px-4 py-3.5 sm:px-7 sm:py-5 cursor-pointer select-none"
                 >
-                  <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+                  <div className="flex items-center gap-3 sm:gap-4 min-w-0">
                     <span
-                      className="font-mono text-xs font-bold shrink-0 px-2.5 py-1 rounded-lg transition-colors duration-200"
+                      className="font-mono text-[11px] sm:text-xs font-bold shrink-0 px-2 py-1 sm:px-2.5 rounded-lg transition-colors duration-200"
                       style={{
                         color: isOpen ? "var(--cyan)" : "var(--text-muted)",
                         background: isOpen
@@ -218,7 +215,7 @@ export default function Faq() {
                       {num}
                     </span>
                     <span
-                      className={`text-sm sm:text-base font-semibold leading-snug transition-colors duration-200 ${
+                      className={`text-[13.5px] sm:text-base font-semibold leading-snug transition-colors duration-200 ${
                         isOpen
                           ? "text-white"
                           : "text-white/90 group-hover/spot:text-white"
@@ -229,7 +226,7 @@ export default function Faq() {
                   </div>
 
                   <span
-                    className="w-8 h-8 rounded-xl shrink-0 flex items-center justify-center transition-all duration-300"
+                    className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl shrink-0 flex items-center justify-center transition-all duration-300"
                     style={{
                       background: isOpen
                         ? "linear-gradient(135deg, rgba(0,255,209,0.18), rgba(123,97,255,0.22))"
@@ -241,7 +238,7 @@ export default function Faq() {
                       transform: isOpen ? "rotate(45deg)" : "rotate(0deg)",
                     }}
                   >
-                    <Plus className="w-4 h-4" />
+                    <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                   </span>
                 </button>
 
@@ -255,7 +252,7 @@ export default function Faq() {
                 >
                   <div className="overflow-hidden">
                     <div
-                      className="px-5 pb-5 sm:px-7 sm:pb-6 sm:pl-[4.75rem] text-sm leading-relaxed"
+                      className="px-4 pb-4 sm:px-7 sm:pb-6 sm:pl-[4.75rem] text-[13.5px] sm:text-sm leading-relaxed"
                       style={{ color: "var(--text-muted)", lineHeight: 1.75 }}
                     >
                       {item.a}
