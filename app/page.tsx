@@ -7,6 +7,7 @@ import Features from "@/components/Features";
 import Pricing from "@/components/Pricing";
 import AboutUs from "@/components/AboutUs";
 import AboutTelio from "@/components/AboutTelio";
+import Faq from "@/components/Faq";
 import Waitlist from "@/components/Waitlist";
 import Footer from "@/components/Footer";
 
@@ -167,6 +168,7 @@ export default function Home() {
       <UseCases />
       <Pricing />
       <AboutUs />
+      <Faq />
       <Waitlist />
       <Footer />
     </main>
