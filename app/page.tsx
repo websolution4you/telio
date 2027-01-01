@@ -153,12 +153,12 @@ export default function Home() {
   ];
 
   return (
-    <main className="min-h-screen bg-[#FAFAF8] text-slate-950 selection:bg-slate-900 selection:text-white">
+    <main style={{ background: "var(--bg)" }}>
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }}
       />
-      <Navbar variant="light" />
+      <Navbar />
       <Hero />
       <AboutTelio />
       <Stats />
@@ -168,7 +168,7 @@ export default function Home() {
       <Pricing />
       <AboutUs />
       <Waitlist />
-      <Footer variant="light" />
+      <Footer />
     </main>
   );
 }

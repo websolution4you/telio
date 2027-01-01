@@ -1,153 +1,173 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import { useLang } from "@/lib/i18n";
 import { trackEvent } from "@/lib/analytics";
-import { ArrowRight, Check } from "lucide-react";
 
 export default function Pricing() {
+  const sectionRef = useRef<HTMLDivElement>(null);
+  const [inView, setInView] = useState(false);
   const { t } = useLang();
 
+  useEffect(() => {
+    const obs = new IntersectionObserver(
+      ([e]) => { if (e.isIntersecting) setInView(true); },
+      { threshold: 0.04 }
+    );
+    if (sectionRef.current) obs.observe(sectionRef.current);
+    return () => obs.disconnect();
+  }, []);
+
   return (
-    <section id="pricing" className="border-t border-slate-200/80 bg-[#FAFAF8] py-20 sm:py-28">
-      <div className="mx-auto max-w-7xl px-5 sm:px-8">
-        {/* Centered editorial header */}
-        <div className="mx-auto mb-12 max-w-2xl text-center sm:mb-16">
-          <div className="text-xs font-semibold uppercase tracking-widest text-slate-500">
+    <section id="pricing" ref={sectionRef} className="relative overflow-hidden" style={{ paddingTop: "var(--sp-section-py)", paddingBottom: "var(--sp-section-py)" }}>
+      <div className="absolute inset-0 pointer-events-none"
+        style={{ background: "radial-gradient(ellipse 60% 50% at 50% 100%, rgba(123,97,255,0.06) 0%, transparent 70%)" }} />
+
+      <div className="relative" style={{ maxWidth: "72rem", margin: "0 auto", padding: "0 2rem" }}>
+        {/* Header */}
+        <div
+          className={`flex flex-col items-center text-center transition-all duration-700 ${inView ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"}`}
+          style={{ marginBottom: "var(--sp-header-mb)" }}
+        >
+          <div className="inline-block text-xs font-semibold tracking-widest uppercase px-6 py-3 rounded-lg"
+            style={{ color: "#7B61FF", background: "rgba(123,97,255,0.07)", border: "1px solid rgba(123,97,255,0.15)", marginBottom: "var(--sp-badge-mb)" }}>
             {t.pricing.badge}
           </div>
-          <h2 className="mt-3 text-3xl font-bold tracking-[-0.03em] leading-[1.1] text-slate-950 sm:text-5xl">
-            {t.pricing.h2a}{" "}
-            <span className="text-slate-500">{t.pricing.h2b}</span>
+          <h2 className="font-extrabold text-white"
+            style={{ fontSize: "clamp(2.2rem, 4.5vw, 3.5rem)", letterSpacing: "-0.03em", lineHeight: 1.1, marginBottom: "var(--sp-badge-mb)" }}>
+            {t.pricing.h2a}
+            <br />
+            <span className="text-gradient">{t.pricing.h2b}</span>
           </h2>
-          <p className="mt-4 text-base leading-relaxed text-slate-600">
-            {t.pricing.sub}
-          </p>
+          <p style={{ color: "var(--text-muted)", lineHeight: 1.7 }}>{t.pricing.sub}</p>
         </div>
 
-        {/* 3-column equal-height pricing grid */}
-        <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-3">
-          {t.pricing.plans.map((plan) => {
-            const isHighlighted = Boolean(plan.highlighted);
-            return (
-              <div
-                key={plan.name}
-                className={`relative flex flex-col rounded-2xl p-7 sm:p-8 transition-all ${
-                  isHighlighted
-                    ? "border border-slate-900 bg-[#0B1120] text-white shadow-[0_24px_60px_-20px_rgba(11,17,32,0.35)]"
-                    : "border border-slate-200/90 bg-white text-slate-950 hover:border-slate-300"
-                }`}
-              >
-                {/* Plan top row */}
-                <div className="flex items-center justify-between gap-2">
-                  <div
-                    className={`text-xs font-semibold uppercase tracking-widest ${
-                      isHighlighted ? "text-slate-300" : "text-slate-500"
-                    }`}
-                  >
-                    {plan.name}
-                  </div>
-                  {plan.badge ? (
-                    <span className="inline-flex items-center rounded-full bg-white px-3 py-1 text-[11px] font-semibold text-slate-950">
-                      {plan.badge}
+        {/* Plans grid — equal height, proper spacing */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 xl:gap-8 items-stretch">
+          {t.pricing.plans.map((plan, i) => (
+            <div
+              key={plan.name}
+              className={`relative flex flex-col rounded-2xl transition-all duration-700 ${inView ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"}`}
+              style={{
+                padding: "var(--sp-card-p)",
+                transitionDelay: `${i * 120}ms`,
+                background: plan.highlighted
+                  ? "#167add47"
+                  : "rgba(12,12,20,0.8)",
+                border: plan.highlighted
+                  ? "1px solid rgba(0,255,209,0.25)"
+                  : "1px solid var(--border)",
+                boxShadow: plan.highlighted
+                  ? "0 0 50px rgba(0,255,209,0.08), 0 0 100px rgba(123,97,255,0.06)"
+                  : "none",
+              }}
+            >
+              {/* Badge */}
+              {plan.badge && (
+                <div className="absolute -top-4 left-1/2 -translate-x-1/2 text-[10px] font-bold px-5 py-1.5 rounded-full whitespace-nowrap z-20 shadow-lg"
+                  style={{ background: "linear-gradient(135deg, var(--cyan), #7B61FF)", color: "#050508" }}>
+                  {plan.badge}
+                </div>
+              )}
+
+              {/* Plan header */}
+              <div className="text-center" style={{ marginBottom: "1.5rem" }}>
+                <div className="font-bold tracking-widest uppercase mb-4"
+                  style={{
+                    color: plan.highlighted ? "var(--cyan)" : "var(--text-muted)",
+                    fontSize: "0.85rem"
+                  }}>
+                  {plan.name}
+                </div>
+
+                {/* Price Display */}
+                <div className="flex flex-col items-center mb-4 min-h-[4rem] justify-center">
+                  <div className="flex flex-col sm:flex-row items-center sm:items-baseline justify-center gap-1 sm:gap-2 w-full">
+                    <span style={{
+                      fontSize: plan.price.length > 7 ? "clamp(1.6rem, 3.5vw, 2.2rem)" : "clamp(2.6rem, 5vw, 3.8rem)",
+                      fontWeight: 950,
+                      color: "white",
+                      lineHeight: 1,
+                      letterSpacing: "-0.03em",
+                      textAlign: "center",
+                      wordBreak: "break-word"
+                    }}>
+                      {plan.price.replace(" €", "")}
                     </span>
-                  ) : null}
+                    <span style={{
+                      color: "var(--text-muted)",
+                      opacity: 0.8,
+                      whiteSpace: "nowrap"
+                    }}>
+                      {plan.price.includes("€") && <span style={{ fontSize: "1.2rem", fontWeight: 600, marginRight: "0.25rem" }}>€</span>}
+                      <span style={{ fontSize: "0.8rem", fontWeight: 500 }}>{plan.priceSub}</span>
+                    </span>
+                  </div>
                 </div>
 
-                {/* Price */}
-                <div className="mt-6 flex items-baseline gap-1.5">
-                  <span className="text-4xl font-bold tracking-[-0.04em] tabular-nums sm:text-5xl">
-                    {plan.price}
-                  </span>
-                  <span
-                    className={`text-sm font-medium ${
-                      isHighlighted ? "text-slate-400" : "text-slate-500"
-                    }`}
-                  >
-                    {plan.priceSub}
-                  </span>
-                </div>
-
-                <p
-                  className={`mt-3 min-h-[2.75rem] text-sm leading-relaxed ${
-                    isHighlighted ? "text-slate-300" : "text-slate-600"
-                  }`}
-                >
+                <p className="text-sm leading-relaxed px-2" style={{ color: "var(--text-muted)", minHeight: "2.5rem" }}>
                   {plan.description}
                 </p>
-
-                <div
-                  className={`my-6 h-px w-full ${
-                    isHighlighted ? "bg-white/10" : "bg-slate-200/80"
-                  }`}
-                />
-
-                {/* Features */}
-                <ul className="mb-8 flex flex-1 flex-col gap-3.5">
-                  {plan.features.map((f, j) => (
-                    <li key={j} className="flex items-start gap-3 text-sm">
-                      <span
-                        className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${
-                          isHighlighted
-                            ? "bg-white/10 text-white"
-                            : "bg-slate-100 text-slate-900"
-                        }`}
-                      >
-                        <Check className="h-3 w-3" strokeWidth={2.5} />
-                      </span>
-                      <span
-                        className={`leading-snug ${
-                          isHighlighted ? "text-slate-200" : "text-slate-700"
-                        }`}
-                      >
-                        {f}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-
-                {plan.note ? (
-                  <div
-                    className={`mb-5 rounded-xl border px-3.5 py-2.5 text-center text-xs ${
-                      isHighlighted
-                        ? "border-white/10 bg-white/5 text-slate-300"
-                        : "border-slate-200 bg-slate-50 text-slate-600"
-                    }`}
-                  >
-                    {plan.note}
-                  </div>
-                ) : null}
-
-                {/* CTA */}
-                <a
-                  href="#waitlist"
-                  onClick={() =>
-                    trackEvent("select_pricing_plan", {
-                      plan_name: plan.name,
-                      plan_price: plan.price,
-                    })
-                  }
-                  className={`mt-auto inline-flex w-full items-center justify-center gap-2 rounded-xl px-5 py-3.5 text-sm font-semibold transition active:scale-[0.98] ${
-                    isHighlighted
-                      ? "bg-white text-slate-950 hover:bg-slate-100"
-                      : "bg-slate-950 text-white hover:bg-slate-800"
-                  }`}
-                >
-                  <span>{plan.cta}</span>
-                  <ArrowRight className="h-4 w-4" />
-                </a>
               </div>
-            );
-          })}
+
+              {/* Divider */}
+              <div className="mb-4 h-px w-full" style={{ background: "var(--border)" }} />
+
+              {/* Features */}
+              <ul className="flex flex-col flex-1" style={{ gap: "var(--sp-item-gap)", marginBottom: "var(--sp-item-gap)" }}>
+                {plan.features.map((f, j) => (
+                  <li key={j} className="flex items-start gap-3 text-sm" style={{ color: "var(--text)" }}>
+                    <span className="mt-0.5 flex-shrink-0 w-5 h-5 rounded-full flex items-center justify-center"
+                      style={{
+                        background: plan.highlighted ? "rgba(0,255,209,0.12)" : "rgba(255,255,255,0.05)",
+                        border: plan.highlighted ? "1px solid rgba(0,255,209,0.3)" : "1px solid var(--border)",
+                      }}>
+                      <svg width="8" height="8" viewBox="0 0 8 8" fill="none">
+                        <path d="M1.5 4L3.5 6L6.5 2"
+                          stroke={plan.highlighted ? "var(--cyan)" : "var(--text-muted)"}
+                          strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                    </span>
+                    <span style={{ lineHeight: 1.3 }}>{f}</span>
+                  </li>
+                ))}
+              </ul>
+
+              {/* Note if exists */}
+              {plan.note && (
+                <div className="mt-auto mb-4 text-[10px] sm:text-[11px] text-center italic" 
+                  style={{ color: "var(--text-muted)", opacity: 0.8, background: "rgba(0,0,0,0.15)", padding: "10px 14px", borderRadius: "12px", border: "1px solid var(--border)" }}>
+                  {plan.note}
+                </div>
+              )}
+
+              {/* CTA */}
+                            <a
+                href="#waitlist"
+                onClick={() => trackEvent("select_pricing_plan", {
+                  plan_name: plan.name,
+                  plan_price: plan.price,
+                })}
+                className={`text-center btn-xl transition-all duration-200 ${plan.highlighted ? "btn-primary" : "btn-ghost"}`}
+                style={{ marginTop: "var(--sp-badge-mb)" }}
+              >
+                {plan.cta} →
+              </a>
+            </div>
+          ))}
         </div>
 
-        {/* Footer notes */}
-        <div className="mt-10 text-center">
-          <p className="text-sm text-slate-600">
+        {/* Footer note */}
+        <div
+          className={`text-center transition-all duration-700 delay-500 ${inView ? "opacity-100" : "opacity-0"}`}
+          style={{ marginTop: "var(--sp-header-mb)" }}
+        >
+          <p className="text-sm" style={{ color: "var(--text-muted)" }}>
             {t.pricing.trialNote}{" "}
-            <span className="font-semibold text-slate-950">{t.pricing.trialBold}</span>
+            <span style={{ color: "var(--text)" }}>{t.pricing.trialBold}</span>
             {t.pricing.trialEnd}
           </p>
-          <p className="mt-2 text-xs text-slate-500">
+          <p className="text-sm" style={{ color: "var(--text-muted)", marginTop: "0.75rem", opacity: 0.85 }}>
             {t.pricing.activationNote}
           </p>
         </div>
