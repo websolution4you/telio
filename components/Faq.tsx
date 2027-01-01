@@ -36,6 +36,10 @@ const FAQ_CONTENT = {
         q: "Koľko stojí AI hlasový asistent Telio a je možné ho vyskúšať zadarmo?",
         a: "Telio ponúka bezplatnú 14-dňovú skúšobnú dobu bez nutnosti zadávať platobnú kartu. Ceny začínajú od 50 € mesačne za balík Starter, 99 € mesačne za balík Business a 400 € mesačne za balík Enterprise.",
       },
+      {
+        q: "Ako dlho trvá prispôsobenie a nasadenie hlasového asistenta Telio pre konkrétnu prevádzku?",
+        a: "Dĺžka nasadenia sa líši podľa náročnosti vašej prevádzky a požadovaných prepojení (napríklad kalendár, ponuka služieb či rezervačný systém) — kompletné prispôsobenie na mieru spravidla trvá od 5 dní do 2 týždňov.",
+      },
     ],
   },
   en: {
@@ -67,6 +71,10 @@ const FAQ_CONTENT = {
       {
         q: "How much does Telio cost and can I try it for free?",
         a: "Telio includes a 14-day free trial with no credit card required. Plans start at 50 € / month for Starter, 99 € / month for Business, and 400 € / month for Enterprise.",
+      },
+      {
+        q: "How long does it take to customize and deploy the Telio voice assistant for a specific business?",
+        a: "Deployment time varies depending on the complexity of your operations and integrations (such as calendars, service menus, or booking systems) — full custom setup typically takes from 5 days to 2 weeks.",
       },
     ],
   },

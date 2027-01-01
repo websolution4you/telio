@@ -149,6 +149,14 @@ export default function Home() {
             text: "Telio ponúka bezplatnú 14-dňovú skúšobnú dobu bez nutnosti zadávať platobnú kartu. Ceny začínajú od 50 € mesačne za balík Starter, 99 € mesačne za balík Business a 400 € mesačne za balík Enterprise.",
           },
         },
+        {
+          "@type": "Question",
+          name: "Ako dlho trvá prispôsobenie a nasadenie hlasového asistenta Telio pre konkrétnu prevádzku?",
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: "Dĺžka nasadenia sa líši podľa náročnosti vašej prevádzky a požadovaných prepojení (napríklad kalendár, ponuka služieb či rezervačný systém) — kompletné prispôsobenie na mieru spravidla trvá od 5 dní do 2 týždňov.",
+          },
+        },
       ],
     },
   ];
