@@ -5,19 +5,22 @@ import Link from "next/link";
 import { useLang } from "@/lib/i18n";
 
 
-export default function Navbar() {
+export default function Navbar({ variant = "dark" }: { variant?: "dark" | "light" }) {
   
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const { lang, setLang, t } = useLang();
+  const isLight = variant === "light";
+  const year = new Date().getFullYear();
   
   
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 40);
+    const onScroll = () => setScrolled(window.scrollY > (isLight ? 24 : 40));
+    onScroll();
     window.addEventListener("scroll", onScroll);
     return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+  }, [isLight]);
 
   useEffect(() => {
     if (menuOpen) {
@@ -34,6 +37,196 @@ export default function Navbar() {
     { label: t.nav.pricing, href: "/#pricing" },
     { label: t.nav.about, href: "/#about-us" },
   ];
+
+  if (isLight) {
+    return (
+      <>
+        <header
+          className={`fixed top-0 left-0 right-0 z-[100] transition-all duration-300 ${
+            scrolled
+              ? "bg-white/90 backdrop-blur-md border-b border-slate-200/80 shadow-[0_1px_12px_rgba(15,23,42,0.04)]"
+              : "bg-transparent border-b border-transparent"
+          }`}
+        >
+          <div className="mx-auto flex h-[68px] max-w-7xl items-center justify-between px-5 sm:px-8">
+            {/* Logo */}
+            <div className="flex flex-1 items-center justify-start">
+              <Link
+                href="/"
+                className="flex shrink-0 items-center gap-2.5 group"
+                onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+              >
+                <TelioLogo light />
+                <span className="text-lg font-bold tracking-tight text-slate-950">
+                  TELIO
+                </span>
+              </Link>
+            </div>
+
+            {/* Desktop nav */}
+            <nav className="hidden md:flex shrink-0 items-center justify-center gap-8">
+              {navLinks.map((link) => (
+                <a
+                  key={link.href}
+                  href={link.href}
+                  className="text-sm font-medium text-slate-600 transition-colors duration-200 hover:text-slate-950"
+                >
+                  {link.label}
+                </a>
+              ))}
+            </nav>
+
+            {/* Right side: lang switcher + CTA */}
+            <div className="hidden md:flex flex-1 items-center justify-end gap-3.5">
+              <div className="inline-flex items-center rounded-lg border border-slate-200/80 bg-slate-100 p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setLang("sk")}
+                  className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-all duration-150 cursor-pointer ${
+                    lang === "sk"
+                      ? "bg-white text-slate-950 shadow-2xs"
+                      : "text-slate-500 hover:text-slate-800"
+                  }`}
+                >
+                  SK
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLang("en")}
+                  className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-all duration-150 cursor-pointer ${
+                    lang === "en"
+                      ? "bg-white text-slate-950 shadow-2xs"
+                      : "text-slate-500 hover:text-slate-800"
+                  }`}
+                >
+                  EN
+                </button>
+              </div>
+
+              <Link
+                href="/newbookings"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center whitespace-nowrap rounded-xl bg-slate-950 px-4 py-2 text-xs sm:text-sm font-semibold text-white transition hover:bg-slate-800 active:scale-[0.98]"
+              >
+                Rezervačný systém
+              </Link>
+            </div>
+
+            {/* Mobile: lang + hamburger */}
+            <div className="flex flex-1 items-center justify-end gap-2.5 md:hidden">
+              <div className="inline-flex items-center rounded-lg border border-slate-200/80 bg-slate-100 p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setLang("sk")}
+                  className={`rounded-md px-2.5 py-1.5 text-xs font-bold transition-all duration-150 cursor-pointer ${
+                    lang === "sk"
+                      ? "bg-white text-slate-950 shadow-2xs"
+                      : "text-slate-500"
+                  }`}
+                >
+                  SK
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLang("en")}
+                  className={`rounded-md px-2.5 py-1.5 text-xs font-bold transition-all duration-150 cursor-pointer ${
+                    lang === "en"
+                      ? "bg-white text-slate-950 shadow-2xs"
+                      : "text-slate-500"
+                  }`}
+                >
+                  EN
+                </button>
+              </div>
+              <button
+                type="button"
+                className="flex flex-col gap-1.5 rounded-lg border border-slate-200/80 bg-white p-2.5 text-slate-900 shadow-2xs"
+                onClick={() => setMenuOpen(!menuOpen)}
+                aria-label="Toggle menu"
+              >
+                <span
+                  className="block h-0.5 w-4 rounded-full bg-slate-900 transition-all duration-200"
+                  style={{ transform: menuOpen ? "rotate(45deg) translate(2.5px, 2.5px)" : "none" }}
+                />
+                <span
+                  className="block h-0.5 w-4 rounded-full bg-slate-900 transition-all duration-200"
+                  style={{ opacity: menuOpen ? 0 : 1 }}
+                />
+                <span
+                  className="block h-0.5 w-4 rounded-full bg-slate-900 transition-all duration-200"
+                  style={{ transform: menuOpen ? "rotate(-45deg) translate(2.5px, -2.5px)" : "none" }}
+                />
+              </button>
+            </div>
+          </div>
+        </header>
+
+        {/* Mobile Side Menu (Light Studio) */}
+        <div
+          className={`fixed inset-0 z-[1001] transition-all duration-300 ease-in-out md:hidden ${
+            menuOpen ? "opacity-100 pointer-events-auto" : "opacity-0 pointer-events-none"
+          }`}
+        >
+          <div
+            className="absolute inset-0 bg-slate-950/35 backdrop-blur-xs"
+            onClick={() => setMenuOpen(false)}
+          />
+          <div
+            className={`absolute left-0 top-0 bottom-0 flex w-[85%] max-w-[320px] flex-col border-r border-slate-200 bg-white px-6 pb-8 pt-10 shadow-2xl transition-transform duration-300 ease-out ${
+              menuOpen ? "translate-x-0" : "-translate-x-full"
+            }`}
+          >
+            <div className="mb-8 flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <TelioLogo light />
+                <span className="text-lg font-bold tracking-tight text-slate-950">TELIO</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMenuOpen(false)}
+                className="rounded-lg border border-slate-200 p-2 text-slate-500 transition hover:bg-slate-50 hover:text-slate-900"
+                aria-label="Close menu"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
+            </div>
+
+            <nav className="flex flex-col gap-2">
+              {navLinks.map((link) => (
+                <a
+                  key={link.href}
+                  href={link.href}
+                  className="flex h-12 items-center rounded-xl border border-slate-200/80 bg-[#FAFAF8] px-4 text-sm font-semibold text-slate-900 transition hover:bg-slate-100"
+                  onClick={() => setMenuOpen(false)}
+                >
+                  {link.label}
+                </a>
+              ))}
+              <Link
+                href="/newbookings"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-3 flex h-12 w-full items-center justify-center rounded-xl bg-slate-950 text-sm font-semibold text-white transition hover:bg-slate-800 active:scale-[0.98]"
+                onClick={() => setMenuOpen(false)}
+              >
+                Rezervačný systém
+              </Link>
+            </nav>
+
+            <div className="mt-auto pt-8">
+              <p className="text-center text-[11px] font-semibold uppercase tracking-widest text-slate-400">
+                © {year} TELIO · SLOVAKIA
+              </p>
+            </div>
+          </div>
+        </div>
+      </>
+    );
+  }
 
   return (
     <>
@@ -236,7 +429,19 @@ export default function Navbar() {
   );
 }
 
-function TelioLogo() {
+function TelioLogo({ light = false }: { light?: boolean }) {
+  if (light) {
+    return (
+      <svg width="30" height="30" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <rect width="28" height="28" rx="8" fill="#0B1120" />
+        <rect x="5" y="12" width="2.5" height="4" rx="1.25" fill="#FFFFFF" />
+        <rect x="9" y="9" width="2.5" height="10" rx="1.25" fill="#FFFFFF" />
+        <rect x="13" y="6" width="2.5" height="16" rx="1.25" fill="#FFFFFF" />
+        <rect x="17" y="9" width="2.5" height="10" rx="1.25" fill="#FFFFFF" />
+        <rect x="21" y="12" width="2.5" height="4" rx="1.25" fill="#FFFFFF" />
+      </svg>
+    );
+  }
   return (
     <svg width="30" height="30" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
       <rect width="28" height="28" rx="7" fill="url(#logo-grad)" />

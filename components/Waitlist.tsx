@@ -1,13 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, FormEvent } from "react";
+import { FormEvent, useState } from "react";
 import { useLang } from "@/lib/i18n";
 import { sendContactFormAction } from "@/app/actions/contact";
 import { trackEvent } from "@/lib/analytics";
+import { ArrowRight, CheckCircle2, ChevronDown, Clock, Loader2, ShieldCheck } from "lucide-react";
 
 export default function Waitlist() {
-  const sectionRef = useRef<HTMLDivElement>(null);
-  const [inView, setInView] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -18,34 +17,25 @@ export default function Waitlist() {
   const [error, setError] = useState("");
   const { t } = useLang();
 
-  useEffect(() => {
-    const obs = new IntersectionObserver(
-      ([e]) => { if (e.isIntersecting) setInView(true); },
-      { threshold: 0.1 }
-    );
-    if (sectionRef.current) obs.observe(sectionRef.current);
-    return () => obs.disconnect();
-  }, []);
-
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!email || !name || !business) {
       setError("Meno, email a oblasť podnikania sú povinné.");
       return;
     }
-    
+
     setLoading(true);
     setError("");
-    
+
     try {
       const result = await sendContactFormAction({
         name,
         email,
         phone,
         business,
-        message
+        message,
       });
-      
+
       if (result.success) {
         trackEvent("generate_lead", {
           form_name: "homepage_contact",
@@ -54,7 +44,7 @@ export default function Waitlist() {
         setSubmitted(true);
       } else {
         setError(result.error || "Chyba pri odosielaní.");
-            }
+      }
     } catch {
       setError("Nepodarilo sa spojiť so serverom.");
     } finally {
@@ -62,184 +52,138 @@ export default function Waitlist() {
     }
   };
 
+  const trustIcons = [ShieldCheck, Clock, CheckCircle2];
+
   return (
-    <section id="waitlist" ref={sectionRef} className="relative overflow-hidden" style={{ paddingTop: "var(--sp-section-py)", paddingBottom: "var(--sp-section-py)" }}>
-      <div className="absolute inset-0 pointer-events-none"
-        style={{ background: "radial-gradient(ellipse 70% 60% at 50% 50%, rgba(0,255,209,0.06) 0%, rgba(123,97,255,0.04) 40%, transparent 70%)" }} />
-      <div className="absolute inset-0 grid-bg opacity-40 pointer-events-none" />
+    <section id="waitlist" className="border-t border-slate-200/80 bg-[#FAFAF8] py-20 sm:py-28">
+      <div className="mx-auto max-w-6xl px-5 sm:px-8">
+        <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-12 lg:gap-14">
+          {/* Left — Editorial copy & trust */}
+          <div className="lg:col-span-5">
+            <h2 className="text-3xl font-bold tracking-[-0.03em] leading-[1.08] text-slate-950 sm:text-5xl">
+              {t.waitlist.h2a}{" "}
+              <span className="text-slate-500">{t.waitlist.h2b}</span>
+            </h2>
+            <p className="mt-5 text-base leading-relaxed text-slate-600 sm:text-lg">
+              {t.waitlist.sub}
+            </p>
 
-      <div className="relative text-center" style={{ maxWidth: "48rem", margin: "0 auto", padding: "0 2rem" }}>
-        {/* Headline */}
-        <h2
-          className={`font-extrabold text-white transition-all duration-700 delay-100 ${inView ? "opacity-100 translate-y-0" : "opacity-0 translate-y-6"}`}
-          style={{ fontSize: "clamp(2.2rem, 5.5vw, 4rem)", letterSpacing: "-0.04em", lineHeight: 1.0, marginBottom: "var(--sp-badge-mb)" }}>
-          {t.waitlist.h2a}
-          <br />
-          <span className="text-gradient">{t.waitlist.h2b}</span>
-        </h2>
+            <ul className="mt-8 space-y-3 border-t border-slate-200/80 pt-6">
+              {t.waitlist.trust.map((item, i) => {
+                const Icon = trustIcons[i] || CheckCircle2;
+                return (
+                  <li key={i} className="flex items-center gap-2.5 text-sm font-medium text-slate-700">
+                    <Icon className="h-4 w-4 shrink-0 text-emerald-600" />
+                    <span>{item}</span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
 
-        <p
-          className={`leading-relaxed transition-all duration-700 delay-200 ${inView ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"}`}
-          style={{ color: "var(--text-muted)", fontSize: "1.1rem", lineHeight: 1.7, marginBottom: "var(--sp-header-mb)" }}>
-          {t.waitlist.sub}
-        </p>
+          {/* Right — Elevated white form card */}
+          <div className="lg:col-span-7">
+            {!submitted ? (
+              <form
+                onSubmit={handleSubmit}
+                className="space-y-4 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-[0_18px_48px_-24px_rgba(15,23,42,0.12)] sm:p-8"
+              >
+                {/* Business select */}
+                <div className="relative">
+                  <select
+                    required
+                    value={business}
+                    onChange={(e) => setBusiness(e.target.value)}
+                    aria-label={t.waitlist.businessLabel}
+                    className={`h-12 w-full appearance-none rounded-xl border border-slate-200 bg-slate-50 px-4 pr-10 text-sm outline-none transition focus:border-slate-900 focus:bg-white cursor-pointer ${
+                      business ? "font-medium text-slate-950" : "text-slate-500"
+                    }`}
+                  >
+                    <option value="" disabled>
+                      {t.waitlist.businessLabel}
+                    </option>
+                    {t.waitlist.businesses.map((b) => (
+                      <option key={b} value={b} className="bg-white text-slate-950">
+                        {b}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                </div>
 
-
-
-        {/* Form / Success */}
-        {!submitted ? (
-          <form onSubmit={handleSubmit}
-            className={`flex flex-col gap-4 transition-all duration-700 delay-300 ${inView ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"}`}
-            style={{ maxWidth: "36rem", margin: "0 auto", marginBottom: "var(--sp-badge-mb)", width: "100%" }}>
-            
-            {/* Input Group */}
-            <div className="flex flex-col gap-3">
-              <div className="relative w-full">
-                <select
+                {/* Name */}
+                <input
+                  type="text"
                   required
-                  value={business}
-                  onChange={(e) => setBusiness(e.target.value)}
-                  className="input-xl outline-none transition-all duration-200 appearance-none"
-                  style={{
-                    background: "rgba(12,12,20,0.9)",
-                    border: "1px solid var(--border)",
-                    color: business ? "var(--text)" : "var(--text-muted)",
-                    width: "100%",
-                    height: "56px",
-                    padding: "0 1.5rem",
-                    borderRadius: "12px",
-                    cursor: "pointer",
-                    appearance: "none"
-                  }}
-                  onFocus={(e) => (e.currentTarget.style.borderColor = "rgba(0,255,209,0.4)")}
-                  onBlur={(e) => (e.currentTarget.style.borderColor = "var(--border)")}
+                  placeholder={t.waitlist.nameLabel}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 text-sm text-slate-950 placeholder:text-slate-500 outline-none transition focus:border-slate-900 focus:bg-white"
+                />
+
+                {/* Email & Phone */}
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <input
+                    type="email"
+                    required
+                    placeholder={t.waitlist.emailLabel}
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 text-sm text-slate-950 placeholder:text-slate-500 outline-none transition focus:border-slate-900 focus:bg-white"
+                  />
+                  <input
+                    type="tel"
+                    placeholder={t.waitlist.phoneLabel}
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    className="h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 text-sm text-slate-950 placeholder:text-slate-500 outline-none transition focus:border-slate-900 focus:bg-white"
+                  />
+                </div>
+
+                {/* Message */}
+                <textarea
+                  placeholder={t.waitlist.messagePlaceholder}
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value)}
+                  rows={4}
+                  className="w-full resize-y rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-950 placeholder:text-slate-500 outline-none transition focus:border-slate-900 focus:bg-white"
+                />
+
+                {error ? (
+                  <p className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700">
+                    {error}
+                  </p>
+                ) : null}
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-slate-950 px-6 text-sm font-semibold text-white shadow-xs transition hover:bg-slate-800 active:scale-[0.99] disabled:opacity-60 cursor-pointer"
                 >
-                  <option value="" disabled>{t.waitlist.businessLabel}</option>
-                  {t.waitlist.businesses.map((b) => (
-                    <option key={b} value={b} style={{ background: "#0a0a12", color: "#fff" }}>{b}</option>
-                  ))}
-                </select>
-                <div 
-                  className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none"
-                  style={{ color: "var(--text-muted)", fontSize: "0.7rem" }}
-                >
-                  ▼
+                  {loading ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <>
+                      <span>{t.waitlist.cta}</span>
+                      <ArrowRight className="h-4 w-4" />
+                    </>
+                  )}
+                </button>
+              </form>
+            ) : (
+              <div className="rounded-2xl border border-emerald-200 bg-white p-8 text-center shadow-sm sm:p-10">
+                <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+                  <CheckCircle2 className="h-6 w-6" />
+                </div>
+                <div className="text-lg font-bold text-slate-950">
+                  {t.waitlist.successTitle}
+                </div>
+                <div className="mt-2 text-sm text-slate-600">
+                  {t.waitlist.successSub}
                 </div>
               </div>
-              <input
-                type="text" required
-                placeholder={t.waitlist.nameLabel}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="input-xl outline-none transition-all duration-200"
-                style={{
-                  background: "rgba(12,12,20,0.9)",
-                  border: "1px solid var(--border)",
-                  color: "var(--text)",
-                  width: "100%",
-                  height: "56px",
-                  padding: "0 1.5rem",
-                  borderRadius: "12px"
-                }}
-                onFocus={(e) => (e.currentTarget.style.borderColor = "rgba(0,255,209,0.4)")}
-                onBlur={(e) => (e.currentTarget.style.borderColor = "var(--border)")}
-              />
-              
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <input
-                  type="email" required
-                  placeholder={t.waitlist.emailLabel}
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="input-xl outline-none transition-all duration-200"
-                  style={{
-                    background: "rgba(12,12,20,0.9)",
-                    border: "1px solid var(--border)",
-                    color: "var(--text)",
-                    width: "100%",
-                    height: "56px",
-                    padding: "0 1.5rem",
-                    borderRadius: "12px"
-                  }}
-                  onFocus={(e) => (e.currentTarget.style.borderColor = "rgba(0,255,209,0.4)")}
-                  onBlur={(e) => (e.currentTarget.style.borderColor = "var(--border)")}
-                />
-                <input
-                  type="tel"
-                  placeholder={t.waitlist.phoneLabel}
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  className="input-xl outline-none transition-all duration-200"
-                  style={{
-                    background: "rgba(12,12,20,0.9)",
-                    border: "1px solid var(--border)",
-                    color: "var(--text)",
-                    width: "100%",
-                    height: "56px",
-                    padding: "0 1.5rem",
-                    borderRadius: "12px"
-                  }}
-                  onFocus={(e) => (e.currentTarget.style.borderColor = "rgba(0,255,209,0.4)")}
-                  onBlur={(e) => (e.currentTarget.style.borderColor = "var(--border)")}
-                />
-              </div>
-
-              <textarea
-                placeholder={t.waitlist.messagePlaceholder}
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
-                className="outline-none transition-all duration-200"
-                style={{
-                  background: "rgba(12,12,20,0.9)",
-                  border: "1px solid var(--border)",
-                  color: "var(--text)",
-                  width: "100%",
-                  minHeight: "120px",
-                  padding: "1rem 1.5rem",
-                  borderRadius: "12px",
-                  resize: "vertical"
-                }}
-                onFocus={(e) => (e.currentTarget.style.borderColor = "rgba(0,255,209,0.4)")}
-                onBlur={(e) => (e.currentTarget.style.borderColor = "var(--border)")}
-              />
-            </div>
-
-            {error && (
-              <p className="text-red-400 text-sm animate-shake">{error}</p>
             )}
-
-            <button type="submit" disabled={loading}
-              className="btn-primary btn-xl w-full text-sm font-bold whitespace-nowrap flex items-center justify-center gap-2"
-              style={{ height: "64px", minHeight: "64px", flexShrink: 0, cursor: "pointer" }}>
-              {loading
-                ? <span className="inline-block w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
-                : t.waitlist.cta}
-            </button>
-          </form>
-        ) : (
-          <div
-            className={`mb-10 p-8 rounded-2xl text-center transition-all duration-500 ${inView ? "opacity-100" : "opacity-0"}`}
-            style={{ maxWidth: "36rem", margin: "0 auto", background: "rgba(0,255,209,0.05)", border: "1px solid rgba(0,255,209,0.2)" }}>
-            <div className="text-4xl mb-4">✓</div>
-            <div className="font-semibold text-white mb-2">{t.waitlist.successTitle}</div>
-            <div className="text-sm" style={{ color: "var(--text-muted)" }}>{t.waitlist.successSub}</div>
           </div>
-        )}
-
-        {/* Trust signals */}
-        <div
-          className={`flex flex-col sm:flex-row items-center justify-center gap-6 transition-all duration-700 delay-500 ${inView ? "opacity-100" : "opacity-0"}`}
-          style={{ color: "var(--text-muted)", fontSize: "0.8rem" }}>
-          {t.waitlist.trust.map((item, i) => (
-            <div key={i} className="flex items-center gap-2">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--cyan)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                {i === 0 && <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />}
-                {i === 1 && <><polyline points="22 12 18 12 15 21 9 3 6 12 2 12" /></>}
-                {i === 2 && <><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></>}
-              </svg>
-              {item}
-            </div>
-          ))}
         </div>
       </div>
     </section>

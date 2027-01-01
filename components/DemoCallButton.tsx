@@ -13,6 +13,7 @@ interface DemoCallButtonProps {
     customLabel?: string;
     icon?: React.ReactNode;
     color?: string;
+    variant?: "default" | "studio";
 }
 
 export default function DemoCallButton({
@@ -20,7 +21,8 @@ export default function DemoCallButton({
     backendUrl = "https://call-agent-65sb.onrender.com",
     customLabel,
     icon,
-    color = "#7B61FF"
+    color = "#7B61FF",
+    variant = "default",
 }: DemoCallButtonProps) {
         const { t } = useLang();
 
@@ -188,6 +190,46 @@ export default function DemoCallButton({
     };
 
     const label = customLabel || t.demoCall.tryDemo;
+
+    if (variant === "studio") {
+        return (
+            <div className="flex flex-col items-start w-full sm:w-auto">
+                {status === "idle" || status === "error" ? (
+                    <button
+                        type="button"
+                        onClick={handleStartCall}
+                        className="inline-flex w-full sm:w-auto items-center justify-center gap-2.5 rounded-xl bg-slate-950 px-6 py-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 active:scale-[0.98] cursor-pointer"
+                    >
+                        {icon || <Phone className="h-4 w-4" />}
+                        <span className="whitespace-nowrap">{label}</span>
+                    </button>
+                ) : status === "connecting" ? (
+                    <button
+                        type="button"
+                        disabled
+                        className="inline-flex w-full sm:w-auto items-center justify-center gap-2.5 rounded-xl bg-slate-800 px-6 py-3.5 text-sm font-semibold text-white/90 opacity-90 cursor-not-allowed"
+                    >
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        <span className="whitespace-nowrap">{t.demoCall.connecting}</span>
+                    </button>
+                ) : (
+                    <button
+                        type="button"
+                        onClick={handleEndCall}
+                        className="inline-flex w-full sm:w-auto items-center justify-center gap-2.5 rounded-xl bg-red-600 px-6 py-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-red-700 active:scale-[0.98] cursor-pointer"
+                    >
+                        <PhoneOff className="h-4 w-4" />
+                        <span className="whitespace-nowrap">{t.demoCall.endCall}</span>
+                        <span className="ml-1 h-2 w-2 rounded-full bg-white animate-pulse" />
+                    </button>
+                )}
+
+                {status === "error" && (
+                    <p className="mt-2 max-w-xs text-xs font-medium text-red-600">{errorMsg}</p>
+                )}
+            </div>
+        );
+    }
 
     return (
         <div className="flex flex-col items-center w-full">
