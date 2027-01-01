@@ -3,7 +3,7 @@ import Hero from "@/components/Hero";
 import Stats from "@/components/Stats";
 import HowItWorks from "@/components/HowItWorks";
 import UseCases from "@/components/UseCases";
-import Features from "@/components/Features";
+import ClientsMarquee from "@/components/ClientsMarquee";
 import Pricing from "@/components/Pricing";
 import AboutUs from "@/components/AboutUs";
 import AboutTelio from "@/components/AboutTelio";
@@ -164,7 +164,7 @@ export default function Home() {
       <AboutTelio />
       <Stats />
       <HowItWorks />
-      <Features />
+      <ClientsMarquee />
       <UseCases />
       <Pricing />
       <AboutUs />
