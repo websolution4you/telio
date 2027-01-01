@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useLang } from "@/lib/i18n";
+import { SpotlightGrid, SpotlightOverlay } from "@/components/SpotlightCard";
 
 const ICONS = [
   <svg key="0" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" /><path d="M19 10v2a7 7 0 0 1-14 0v-2" /><line x1="12" y1="19" x2="12" y2="23" /><line x1="8" y1="23" x2="16" y2="23" /></svg>,
@@ -60,20 +61,22 @@ export default function Features() {
         </div>
 
         {/* Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <SpotlightGrid className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
           {t.features.items.map((f, i) => (
             <div
               key={i}
-              className={`card-hover relative rounded-2xl flex flex-col items-center text-center transition-all duration-700 ${inView ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"}`}
+              data-spotlight-card
+              className={`group/spot card-hover relative rounded-2xl flex flex-col items-center text-center transition-all duration-700 ${inView ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"}`}
               style={{ padding: "var(--sp-card-p)", transitionDelay: `${i * 60}ms`, background: "rgba(12,12,20,0.8)", border: "1px solid var(--border)" }}
             >
+              <SpotlightOverlay />
               <div
-                className="w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0"
+                className="relative z-10 w-12 h-12 rounded-xl flex items-center justify-center flex-shrink-0"
                 style={{ background: "rgba(0,255,209,0.07)", border: "1px solid rgba(0,255,209,0.12)", color: COLORS[i], marginBottom: "var(--sp-icon-mb)" }}
               >
                 {ICONS[i]}
               </div>
-              <div className="flex flex-col items-center flex-1" style={{ gap: "var(--sp-item-gap)" }}>
+              <div className="relative z-10 flex flex-col items-center flex-1" style={{ gap: "var(--sp-item-gap)" }}>
                 <h3 className="font-semibold text-white leading-snug" style={{ fontSize: "1.1rem" }}>
                   {f.title}
                 </h3>
@@ -83,7 +86,7 @@ export default function Features() {
               </div>
               {f.badge ? (
                 <div
-                  className="text-xs px-8 py-3.5 rounded-full font-bold tracking-wide w-fit"
+                  className="relative z-10 text-xs px-8 py-3.5 rounded-full font-bold tracking-wide w-fit"
                   style={{ background: "rgba(0,0,0,0.4)", color: COLORS[i], border: `1px solid ${COLORS[i]}22`, marginTop: "var(--sp-badge-mb)" }}
                 >
                   {f.badge}
@@ -95,7 +98,7 @@ export default function Features() {
               </div>
             </div>
           ))}
-        </div>
+        </SpotlightGrid>
       </div>
     </section>
   );

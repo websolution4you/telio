@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLang } from "@/lib/i18n";
 import { trackEvent } from "@/lib/analytics";
+import { SpotlightGrid, SpotlightOverlay } from "@/components/SpotlightCard";
 
 export default function Pricing() {
   const sectionRef = useRef<HTMLDivElement>(null);
@@ -43,11 +44,12 @@ export default function Pricing() {
         </div>
 
         {/* Plans grid — equal height, proper spacing */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 xl:gap-8 items-stretch">
+        <SpotlightGrid className="grid grid-cols-1 lg:grid-cols-3 gap-6 xl:gap-8 items-stretch">
           {t.pricing.plans.map((plan, i) => (
             <div
               key={plan.name}
-              className={`relative flex flex-col rounded-2xl transition-all duration-700 ${inView ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"}`}
+              data-spotlight-card
+              className={`group/spot relative flex flex-col rounded-2xl transition-all duration-700 ${inView ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"}`}
               style={{
                 padding: "var(--sp-card-p)",
                 transitionDelay: `${i * 120}ms`,
@@ -62,6 +64,7 @@ export default function Pricing() {
                   : "none",
               }}
             >
+              <SpotlightOverlay />
               {/* Badge */}
               {plan.badge && (
                 <div className="absolute -top-4 left-1/2 -translate-x-1/2 text-[10px] font-bold px-5 py-1.5 rounded-full whitespace-nowrap z-20 shadow-lg"
@@ -142,20 +145,20 @@ export default function Pricing() {
               )}
 
               {/* CTA */}
-                            <a
+              <a
                 href="#waitlist"
                 onClick={() => trackEvent("select_pricing_plan", {
                   plan_name: plan.name,
                   plan_price: plan.price,
                 })}
-                className={`text-center btn-xl transition-all duration-200 ${plan.highlighted ? "btn-primary" : "btn-ghost"}`}
+                className={`relative z-10 text-center btn-xl transition-all duration-200 ${plan.highlighted ? "btn-primary" : "btn-ghost"}`}
                 style={{ marginTop: "var(--sp-badge-mb)" }}
               >
                 {plan.cta} →
               </a>
             </div>
           ))}
-        </div>
+        </SpotlightGrid>
 
         {/* Footer note */}
         <div
