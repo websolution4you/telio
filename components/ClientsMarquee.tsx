@@ -363,6 +363,198 @@ function JdmLiftsLogo() {
   );
 }
 
+function AtelierInakLogo() {
+  return (
+    <div className="flex items-center gap-3 select-none" role="img" aria-label="Ateliér Inak">
+      {/* White Circular Cottage Sketch Medallion */}
+      <svg
+        viewBox="0 0 56 56"
+        className="h-12 w-12 sm:h-13 sm:w-13 shrink-0"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+      >
+        <circle cx="28" cy="28" r="26.5" fill="#FFFFFF" />
+        {/* Top framing arch */}
+        <path
+          d="M 8.5 33.5 A 19.5 19.5 0 0 1 47.5 33.5"
+          stroke="#18181B"
+          strokeWidth="1.15"
+          fill="none"
+        />
+        {/* Pitched roof & chimney */}
+        <path
+          d="M 16.5 25 L 27.5 14.2 L 37.5 24.5"
+          stroke="#18181B"
+          strokeWidth="2.1"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          fill="none"
+        />
+        <path
+          d="M 32.2 19 V 15.2 H 35 V 21.5"
+          stroke="#18181B"
+          strokeWidth="1.25"
+          strokeLinejoin="round"
+          fill="none"
+        />
+        <circle cx="34.8" cy="12.2" r="1.5" stroke="#18181B" strokeWidth="0.9" fill="none" />
+        {/* Cottage walls */}
+        <path
+          d="M 19.8 23.8 V 35 M 34.8 23.8 V 35"
+          stroke="#18181B"
+          strokeWidth="1.85"
+          strokeLinecap="round"
+        />
+        {/* Tiny "INAK" inside house */}
+        <text
+          x="27.3"
+          y="31.3"
+          textAnchor="middle"
+          fill="#18181B"
+          style={{
+            fontFamily: "Inter, sans-serif",
+            fontWeight: 900,
+            fontSize: "5.2px",
+            letterSpacing: "0.05em",
+          }}
+        >
+          INAK
+        </text>
+        {/* Bottom curved hill banner lines */}
+        <path
+          d="M 8 40 Q 28 31.8 48 40"
+          stroke="#18181B"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          fill="none"
+        />
+        <path
+          d="M 10 43.2 Q 28 35.4 46 43.2"
+          stroke="#18181B"
+          strokeWidth="1.2"
+          strokeLinecap="round"
+          fill="none"
+        />
+      </svg>
+
+      {/* "ATELIÉR INAK" Lockup */}
+      <div className="flex items-baseline gap-1.5 whitespace-nowrap leading-none">
+        <span
+          className="text-lg sm:text-[21px] font-medium tracking-[0.04em] text-white"
+          style={{ fontFamily: "Inter, sans-serif" }}
+        >
+          ATELIÉR
+        </span>
+        <span
+          className="text-lg sm:text-[21px] font-extrabold tracking-[0.04em] text-[#EA7B26]"
+          style={{ fontFamily: "Inter, sans-serif" }}
+        >
+          INAK
+        </span>
+      </div>
+    </div>
+  );
+}
+
+const COMB_TEETH_X = Array.from({ length: 29 }, (_, i) => 22.5 + i * 4.1);
+
+function KadernictvoTomiLogo() {
+  return (
+    <svg
+      viewBox="0 0 226 86"
+      className="h-14 sm:h-16 w-auto select-none"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      role="img"
+      aria-label="TOMI — Pánske kaderníctvo"
+    >
+      {/* Left & Center: Barber Comb + Knock-out "TOMI" + "PÁNSKE KADERNÍCTVO" */}
+      <g transform="rotate(-3 84 42)">
+        {/* Comb bottom spine */}
+        <rect x="12" y="38" width="140" height="9.5" rx="4.5" fill="#F8FAFC" />
+        {/* Comb outer end posts */}
+        <path d="M 12 43 V 20 C 12 16.5 14.8 14.5 18 14.5 H 20.2 V 42 Z" fill="#F8FAFC" />
+        <path d="M 152 43 V 19 C 152 15.8 149.2 14 146 14 H 143.8 V 42 Z" fill="#F8FAFC" />
+        {/* Fine vertical comb teeth */}
+        {COMB_TEETH_X.map((xPos, idx) => (
+          <rect
+            key={idx}
+            x={xPos}
+            y={14.5}
+            width="2.1"
+            height="25"
+            rx="0.9"
+            fill="#F8FAFC"
+          />
+        ))}
+
+        {/* Knock-out bold serif "TOMI" */}
+        <text
+          x="82"
+          y="47"
+          textAnchor="middle"
+          fill="#FFFFFF"
+          stroke="#0C0D16"
+          strokeWidth="5.2"
+          strokeLinejoin="round"
+          style={{
+            paintOrder: "stroke fill",
+            fontFamily: "Georgia, 'Times New Roman', serif",
+            fontWeight: 900,
+            fontSize: "34px",
+            letterSpacing: "0.05em",
+          }}
+        >
+          TOMI
+        </text>
+
+        {/* Subtitle underneath comb */}
+        <text
+          x="83"
+          y="63"
+          textAnchor="middle"
+          fill="#F1F5F9"
+          style={{
+            fontFamily: "Georgia, 'Times New Roman', serif",
+            fontWeight: 700,
+            fontSize: "10px",
+            letterSpacing: "0.04em",
+          }}
+        >
+          PÁNSKE KADERNÍCTVO
+        </text>
+      </g>
+
+      {/* Right: Open White Barber Shears / Scissors */}
+      <g>
+        {/* Left-top to right-bottom blade */}
+        <path
+          d="M 162 7 L 176.5 41 L 190 61 L 185.5 63.5 L 171.5 43 Z"
+          fill="#F8FAFC"
+        />
+        {/* Right-top to left-bottom blade */}
+        <path
+          d="M 193 7 L 181 41 L 167.5 60.5 L 172 63 L 185.5 43 Z"
+          fill="#F8FAFC"
+        />
+        {/* Dark pivot screw */}
+        <circle cx="178.2" cy="41.8" r="1.9" fill="#0C0D16" />
+        {/* Finger rings */}
+        <circle cx="165.5" cy="69" r="7.8" stroke="#F8FAFC" strokeWidth="3.8" fill="none" />
+        <circle cx="192" cy="71" r="7.8" stroke="#F8FAFC" strokeWidth="3.8" fill="none" />
+        {/* Classic barber pinky-rest tang */}
+        <path
+          d="M 198.5 75.5 Q 203.5 81 209.5 81.5"
+          stroke="#F8FAFC"
+          strokeWidth="3.1"
+          strokeLinecap="round"
+          fill="none"
+        />
+      </g>
+    </svg>
+  );
+}
+
 const CLIENTS = [
   {
     id: "planeta-levoca",
@@ -383,6 +575,16 @@ const CLIENTS = [
     id: "jdm-lifts",
     name: "JDM lifts",
     renderLogo: () => <JdmLiftsLogo />,
+  },
+  {
+    id: "atelier-inak",
+    name: "Ateliér Inak",
+    renderLogo: () => <AtelierInakLogo />,
+  },
+  {
+    id: "kadernictvo-tomi",
+    name: "Kaderníctvo Tomi",
+    renderLogo: () => <KadernictvoTomiLogo />,
   },
 ];
 
@@ -545,7 +747,7 @@ export default function ClientsMarquee() {
           }
         }
         .telio-marquee-track {
-          animation: telioMarqueeScroll 34s linear infinite;
+          animation: telioMarqueeScroll 46s linear infinite;
           will-change: transform;
         }
         .telio-marquee-track:hover {
