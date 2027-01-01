@@ -13,6 +13,7 @@ interface DemoCallButtonProps {
     customLabel?: string;
     icon?: React.ReactNode;
     color?: string;
+    variant?: "default" | "console";
 }
 
 export default function DemoCallButton({
@@ -20,9 +21,10 @@ export default function DemoCallButton({
     backendUrl = "https://call-agent-65sb.onrender.com",
     customLabel,
     icon,
-    color = "#7B61FF"
+    color = "#7B61FF",
+    variant = "default",
 }: DemoCallButtonProps) {
-        const { t } = useLang();
+    const { t } = useLang();
 
     const deviceRef = useRef<Device | null>(null);
     const [call, setCall] = useState<Call | null>(null);
@@ -38,7 +40,7 @@ export default function DemoCallButton({
         };
     }, []);
 
-        const handleStartCall = async () => {
+    const handleStartCall = async () => {
         trackEvent("click_demo_cta", { business_type: businessType });
 
         try {
@@ -119,13 +121,13 @@ export default function DemoCallButton({
                 },
             });
 
-                        newCall.on("accept", () => {
+            newCall.on("accept", () => {
                 trackEvent("start_demo_call", { business_type: businessType });
                 setStatus("active");
                 console.log("Call accepted");
             });
 
-                        newCall.on("disconnect", () => {
+            newCall.on("disconnect", () => {
                 console.log("Call disconnected event");
                 handleEndCall();
                 setTimeout(() => {
@@ -140,7 +142,7 @@ export default function DemoCallButton({
                 handleEndCall();
             });
 
-                        setCall(newCall);
+            setCall(newCall);
         } catch (error: unknown) {
             console.error("Failed to start call:", error);
             setStatus("error");
@@ -158,7 +160,7 @@ export default function DemoCallButton({
             }
             setCall(null);
         }
-        
+
         if (deviceRef.current) {
             try {
                 // Destroying the device removes all listeners and stops background errors
@@ -181,13 +183,63 @@ export default function DemoCallButton({
 
         setStatus("idle");
         // Clear error message when manually ending a call or returning to idle
-        setErrorMsg(""); 
+        setErrorMsg("");
 
-                // The disconnect listener refreshes the current page for the next demo call.
- 
+        // The disconnect listener refreshes the current page for the next demo call.
+
     };
 
     const label = customLabel || t.demoCall.tryDemo;
+
+    if (variant === "console") {
+        return (
+            <div className="flex flex-col items-center sm:items-end w-full sm:w-auto shrink-0">
+                {status === "idle" || status === "error" ? (
+                    <button
+                        type="button"
+                        onClick={handleStartCall}
+                        className="relative overflow-hidden group w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3.5 text-xs sm:text-sm font-bold text-white transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+                        style={{
+                            background: `linear-gradient(135deg, ${color}, #5f43f5)`,
+                            boxShadow: "0 0 24px rgba(123, 97, 255, 0.42)",
+                        }}
+                    >
+                        <div className="absolute inset-0 bg-white/15 translate-y-full group-hover:translate-y-0 transition-transform duration-300 ease-out" />
+                        {icon || <Phone className="w-4 h-4 relative z-10 shrink-0" />}
+                        <span className="relative z-10 whitespace-nowrap">{label}</span>
+                    </button>
+                ) : status === "connecting" ? (
+                    <button
+                        type="button"
+                        disabled
+                        className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3.5 text-xs sm:text-sm font-bold text-white/90 opacity-85 cursor-not-allowed"
+                        style={{ background: color }}
+                    >
+                        <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                        <span className="whitespace-nowrap">{t.demoCall.connecting}</span>
+                    </button>
+                ) : (
+                    <button
+                        type="button"
+                        onClick={handleEndCall}
+                        className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3.5 text-xs sm:text-sm font-bold text-white shadow-lg transition-all active:scale-[0.98] cursor-pointer"
+                        style={{
+                            backgroundColor: "#ef4444",
+                            boxShadow: "0 0 24px rgba(239, 68, 68, 0.4)",
+                        }}
+                    >
+                        <PhoneOff className="w-4 h-4 shrink-0" />
+                        <span className="whitespace-nowrap">{t.demoCall.endCall}</span>
+                        <span className="w-2 h-2 rounded-full bg-white animate-pulse-glow ml-0.5" />
+                    </button>
+                )}
+
+                {status === "error" && (
+                    <p className="text-red-400 text-xs mt-1.5 text-center sm:text-right max-w-xs">{errorMsg}</p>
+                )}
+            </div>
+        );
+    }
 
     return (
         <div className="flex flex-col items-center w-full">
