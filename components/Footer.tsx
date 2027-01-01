@@ -7,7 +7,7 @@ export default function Footer() {
   const { t } = useLang();
   const year = new Date().getFullYear();
 
-  const companyHrefs = ["#", "/privacy", "#", "#"];
+  const companyHrefs = ["/#about-us", "/privacy", "#", "#"];
 
   return (
     <footer className="relative overflow-hidden" style={{ borderTop: "1px solid var(--border)", paddingTop: "3rem", paddingBottom: "2.5rem" }}>

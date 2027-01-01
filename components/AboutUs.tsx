@@ -39,7 +39,7 @@ export default function AboutUs() {
   ];
 
   return (
-    <section id="about-us" ref={sectionRef} className="relative overflow-hidden" style={{ paddingTop: "var(--sp-section-py)", paddingBottom: "var(--sp-section-py)", background: "rgba(5,5,8,0.4)" }}>
+    <section id="about-us" ref={sectionRef} className="relative overflow-hidden scroll-mt-20" style={{ paddingTop: "var(--sp-section-py)", paddingBottom: "var(--sp-section-py)", background: "rgba(5,5,8,0.4)" }}>
       {/* Background glow */}
       <div className="absolute inset-0 pointer-events-none"
         style={{ background: "radial-gradient(circle at 50% 50%, rgba(123,97,255,0.03) 0%, transparent 70%)" }} />
