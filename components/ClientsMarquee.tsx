@@ -555,7 +555,72 @@ function KadernictvoTomiLogo() {
   );
 }
 
+function NarodneTenisoveCentrumLogo() {
+  return (
+    <div
+      className="flex items-center whitespace-nowrap select-none leading-none"
+      role="img"
+      aria-label="Národné tenisové centrum"
+      style={{
+        fontFamily: "var(--font-poppins), Inter, sans-serif",
+        fontWeight: 800,
+        letterSpacing: "-0.02em",
+      }}
+    >
+      <span className="text-[16.5px] sm:text-[19.5px] text-white">NÁRODNÉ</span>
+      <span className="ml-2 sm:ml-2.5 text-[16.5px] sm:text-[19.5px] text-white">TENIS</span>
+
+      {/* Optic-Yellow Tennis Ball replacing "O" with signature double S-seam */}
+      <svg
+        viewBox="0 0 24 24"
+        className="mx-[1.5px] h-[17px] w-[17px] sm:h-[20px] sm:w-[20px] shrink-0 -translate-y-[0.5px]"
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        aria-hidden="true"
+      >
+        <defs>
+          <radialGradient id="ntcTennisBall" cx="35%" cy="30%" r="70%">
+            <stop offset="0%" stopColor="#FEF08A" />
+            <stop offset="55%" stopColor="#FACC15" />
+            <stop offset="100%" stopColor="#CA8A04" />
+          </radialGradient>
+          <clipPath id="ntcBallClip">
+            <circle cx="12" cy="12" r="10.8" />
+          </clipPath>
+        </defs>
+
+        <g clipPath="url(#ntcBallClip)">
+          <circle cx="12" cy="12" r="10.8" fill="url(#ntcTennisBall)" />
+          {/* Double parallel curved white tennis ball seam */}
+          <path
+            d="M 1.5 16.8 C 8.2 16.8, 10.2 13.2, 11.4 10.4 C 12.6 7.6, 15.2 4.8, 22.5 5.2"
+            stroke="#FFFFFF"
+            strokeWidth="1.45"
+            strokeLinecap="round"
+            fill="none"
+          />
+          <path
+            d="M 2.5 19.3 C 9.6 19.2, 12.0 15.2, 13.2 12.2 C 14.4 9.2, 16.8 7.2, 23.2 7.7"
+            stroke="#FFFFFF"
+            strokeWidth="1.45"
+            strokeLinecap="round"
+            fill="none"
+          />
+        </g>
+      </svg>
+
+      <span className="text-[16.5px] sm:text-[19.5px] text-white">VÉ</span>
+      <span className="ml-2 sm:ml-2.5 text-[16.5px] sm:text-[19.5px] text-white">CENTRUM</span>
+    </div>
+  );
+}
+
 const CLIENTS = [
+  {
+    id: "narodne-tenisove-centrum",
+    name: "Národné tenisové centrum",
+    renderLogo: () => <NarodneTenisoveCentrumLogo />,
+  },
   {
     id: "planeta-levoca",
     name: "Planéta Levoča",
@@ -710,7 +775,7 @@ export default function ClientsMarquee() {
               {halfTrackItems.map((client, idx) => (
                 <div
                   key={`${trackHalf}-${client.id}-${idx}`}
-                  className="group relative flex h-[96px] w-[245px] sm:h-[112px] sm:w-[290px] shrink-0 items-center justify-center rounded-2xl px-5 sm:px-7 transition-all duration-300 hover:-translate-y-1"
+                  className="group relative flex h-[96px] min-w-[245px] w-auto sm:h-[112px] sm:min-w-[290px] shrink-0 items-center justify-center rounded-2xl px-6 sm:px-8 transition-all duration-300 hover:-translate-y-1"
                   style={{
                     background: "rgba(12, 13, 22, 0.86)",
                     border: "1px solid rgba(255, 255, 255, 0.08)",
@@ -747,7 +812,7 @@ export default function ClientsMarquee() {
           }
         }
         .telio-marquee-track {
-          animation: telioMarqueeScroll 46s linear infinite;
+          animation: telioMarqueeScroll 54s linear infinite;
           will-change: transform;
         }
         .telio-marquee-track:hover {
