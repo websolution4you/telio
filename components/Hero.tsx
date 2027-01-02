@@ -100,9 +100,9 @@ export default function Hero() {
         className="relative z-10 w-full text-center"
         style={{ maxWidth: "64rem", margin: "0 auto", padding: "0 1.5rem" }}
       >
-        {/* Top row: Status pill + Pulsing 3D AI Voice Orb */}
+        {/* Status badge */}
         <div
-          className={`flex flex-col items-center justify-center gap-6 transition-all duration-700 ${
+          className={`flex items-center justify-center transition-all duration-700 ${
             visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"
           }`}
           style={{ marginBottom: "2.25rem" }}
@@ -121,58 +121,6 @@ export default function Hero() {
               style={{ background: "var(--cyan)" }}
             />
             {t.hero.badge}
-          </div>
-
-          {/* Pulsing AI Voice Orb (Hlasové Jadro) */}
-          <div
-            onClick={() => void togglePlayback()}
-            title={
-              lang === "sk"
-                ? "Kliknite pre prehratie ukážky hovoru"
-                : "Click to play sample call"
-            }
-            className="relative flex items-center justify-center cursor-pointer group"
-          >
-            <div
-              className="absolute w-20 h-20 rounded-full pointer-events-none"
-              style={{
-                border: "1px solid rgba(0, 255, 209, 0.38)",
-                animation: "telioPulseRing 2.6s cubic-bezier(0.16, 1, 0.3, 1) infinite",
-              }}
-            />
-            <div
-              className="absolute w-20 h-20 rounded-full pointer-events-none"
-              style={{
-                border: "1px solid rgba(123, 97, 255, 0.42)",
-                animation: "telioPulseRing 2.6s cubic-bezier(0.16, 1, 0.3, 1) 1.3s infinite",
-              }}
-            />
-            <div
-              className="relative w-16 h-16 rounded-full flex items-center justify-center transition-transform duration-300 group-hover:scale-105"
-              style={{
-                background:
-                  "radial-gradient(circle at 30% 28%, #00FFD1 0%, #3bbef8 42%, #7B61FF 82%)",
-                boxShadow:
-                  isPlaying
-                    ? "0 0 42px rgba(0,255,209,0.55), 0 0 80px rgba(123,97,255,0.35)"
-                    : "0 0 30px rgba(0,255,209,0.35), 0 0 60px rgba(123,97,255,0.22)",
-              }}
-            >
-              <div className="flex items-center gap-1 h-7">
-                {[0.55, 0.85, 1, 0.75, 0.5].map((scale, idx) => (
-                  <span
-                    key={idx}
-                    className="w-1 rounded-full bg-[#050508]"
-                    style={{
-                      height: `${Math.round(scale * 24)}px`,
-                      animation: `telioEqBounce ${
-                        isPlaying ? 0.42 + idx * 0.08 : 0.9 + idx * 0.14
-                      }s ease-in-out ${idx * 0.11}s infinite`,
-                    }}
-                  />
-                ))}
-              </div>
-            </div>
           </div>
         </div>
 
@@ -431,10 +379,6 @@ export default function Hero() {
         @keyframes fadeInUp {
           from { opacity: 0; transform: translateY(6px); }
           to { opacity: 1; transform: translateY(0); }
-        }
-        @keyframes telioPulseRing {
-          0% { transform: scale(0.82); opacity: 0.78; }
-          100% { transform: scale(1.55); opacity: 0; }
         }
         @keyframes telioEqBounce {
           0%, 100% { transform: scaleY(0.38); }
