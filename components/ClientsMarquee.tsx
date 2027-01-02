@@ -129,88 +129,13 @@ function PlanetaLevocaLogo() {
 
 function AutoservisOravecLogo() {
   return (
-    <div className="flex items-center gap-3.5 select-none" role="img" aria-label="Autoservis Oravec">
-      {/* Circular Piston & Rod Seal Badge */}
-      <svg
-        viewBox="0 0 88 88"
-        className="h-14 w-14 sm:h-15 sm:w-15 shrink-0"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-      >
-        <defs>
-          <path id="oravecTopArc" d="M 14.5 44 A 29.5 29.5 0 1 1 73.5 44" />
-          <path id="oravecBotArc" d="M 9.5 45 A 34.5 34.5 0 0 0 78.5 45" />
-          <linearGradient id="chromeMetal" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#FFFFFF" />
-            <stop offset="50%" stopColor="#CBD5E1" />
-            <stop offset="100%" stopColor="#94A3B8" />
-          </linearGradient>
-        </defs>
-
-        {/* Double Outer Metallic Ring */}
-        <circle cx="44" cy="44" r="39" stroke="#E2E8F0" strokeWidth="2.2" fill="rgba(15,23,42,0.85)" />
-        <circle cx="44" cy="44" r="24.5" stroke="rgba(226,232,240,0.55)" strokeWidth="1.5" fill="#090D16" />
-
-        {/* Arched Top & Bottom Seal Text */}
-        <text
-          fill="#F8FAFC"
-          style={{
-            fontFamily: "Inter, sans-serif",
-            fontWeight: 800,
-            fontSize: "7.6px",
-            letterSpacing: "0.14em",
-          }}
-        >
-          <textPath href="#oravecTopArc" startOffset="50%" textAnchor="middle">
-            AUTOSERVIS
-          </textPath>
-        </text>
-        <text
-          fill="#F8FAFC"
-          style={{
-            fontFamily: "Inter, sans-serif",
-            fontWeight: 800,
-            fontSize: "8px",
-            letterSpacing: "0.16em",
-          }}
-        >
-          <textPath href="#oravecBotArc" startOffset="50%" textAnchor="middle">
-            ORAVEC
-          </textPath>
-        </text>
-
-        {/* Diagonal Piston & Connecting Rod Emblem across seal */}
-        <g transform="translate(44, 44) rotate(-18)">
-          {/* Left big-end rod bearing */}
-          <circle cx="-27" cy="0" r="8.5" fill="#0F172A" stroke="url(#chromeMetal)" strokeWidth="3.2" />
-          <circle cx="-27" cy="0" r="3.8" fill="#E2E8F0" />
-          {/* Connecting rod shaft */}
-          <rect x="-19" y="-4.2" width="29" height="8.4" rx="2.5" fill="url(#chromeMetal)" />
-          <line x1="-15" y1="0" x2="7" y2="0" stroke="#0F172A" strokeWidth="2" strokeLinecap="round" />
-          {/* Stylized grip knuckles around middle of shaft */}
-          <rect x="-9" y="-7.5" width="11" height="15" rx="3.5" fill="#1E293B" stroke="#E2E8F0" strokeWidth="1.6" />
-          <line x1="-5.5" y1="-7" x2="-5.5" y2="7" stroke="#94A3B8" strokeWidth="1.1" />
-          <line x1="-2" y1="-7" x2="-2" y2="7" stroke="#94A3B8" strokeWidth="1.1" />
-          {/* Right cylindrical piston head */}
-          <rect x="10" y="-11" width="19" height="22" rx="3" fill="url(#chromeMetal)" stroke="#0F172A" strokeWidth="1.4" />
-          {/* Piston compression ring grooves */}
-          <line x1="23" y1="-10.5" x2="23" y2="10.5" stroke="#0F172A" strokeWidth="1.6" />
-          <line x1="26" y1="-10.5" x2="26" y2="10.5" stroke="#0F172A" strokeWidth="1.6" />
-          {/* Piston wrist pin */}
-          <circle cx="17.5" cy="0" r="3.2" fill="#0F172A" />
-        </g>
-      </svg>
-
-      {/* Clean Brand Wordmark Lockup */}
-      <div className="text-left leading-none">
-        <div className="text-[11px] font-bold uppercase tracking-[0.22em] text-slate-400">
-          Autoservis
-        </div>
-        <div className="mt-1 text-lg sm:text-xl font-extrabold uppercase tracking-tight text-white">
-          ORAVEC
-        </div>
-      </div>
-    </div>
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src="/clients/autoservis-oravec.png"
+      alt="Autoservis Oravec"
+      className="h-[68px] sm:h-[78px] w-auto object-contain select-none"
+      draggable={false}
+    />
   );
 }
 
