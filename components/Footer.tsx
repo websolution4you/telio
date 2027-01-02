@@ -15,18 +15,18 @@ export default function Footer() {
         style={{ background: "radial-gradient(ellipse 50% 60% at 50% 0%, rgba(0,255,209,0.03) 0%, transparent 70%)" }} />
 
       <div className="relative" style={{ maxWidth: "80rem", margin: "0 auto", padding: "0 2rem" }}>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-12 mb-20">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 mb-10">
           {/* Brand */}
-          <div className="col-span-1 md:col-span-2">
-            <div className="flex items-center gap-2.5" style={{ marginBottom: "32px" }}>
+          <div className="lg:col-span-4">
+            <div className="flex items-center gap-2.5" style={{ marginBottom: "24px" }}>
               <LogoMark />
               <span className="text-xl font-bold text-white" style={{ letterSpacing: "-0.02em" }}>TELIO</span>
             </div>
             <p className="text-sm leading-relaxed"
-              style={{ color: "var(--text-muted)", maxWidth: "260px", lineHeight: 1.7, marginBottom: "24px" }}>
+              style={{ color: "var(--text-muted)", maxWidth: "280px", lineHeight: 1.7, marginBottom: "20px" }}>
               {t.footer.tagline}
             </p>
-            <div className="text-xs leading-relaxed flex flex-col gap-1" style={{ color: "var(--text-muted)", marginBottom: "32px" }}>
+            <div className="text-xs leading-relaxed flex flex-col gap-1" style={{ color: "var(--text-muted)", marginBottom: "24px" }}>
               <span className="font-semibold text-white">Telio s. r. o.</span>
               <span>Bujnákova 1839/7, 841 01 Bratislava-Dúbravka</span>
               <span>IČO: 57 615 802</span>
@@ -34,14 +34,14 @@ export default function Footer() {
                 <a
                   href="tel:+421915962068"
                   onClick={() => trackEvent("click_contact", { contact_method: "phone", location: "footer" })}
-                  className="transition-colors duration-200 hover:text-white"
+                  className="w-fit transition-colors duration-200 hover:text-white"
                 >
                   Tel: 0915 962 068
                 </a>
                 <a
                   href="tel:+421905012054"
                   onClick={() => trackEvent("click_contact", { contact_method: "phone", location: "footer" })}
-                  className="transition-colors duration-200 hover:text-white"
+                  className="w-fit transition-colors duration-200 hover:text-white"
                   style={{ paddingLeft: "24px" }}
                 >
                   0905 012 054
@@ -54,57 +54,81 @@ export default function Footer() {
             </div>
           </div>
 
-          {/* Links (formerly Company) */}
-          <div>
-            <ul className="flex flex-col" style={{ gap: "18px", marginTop: "4px" }}>
-              <li>
-                <a href="/ai-hlasovy-asistent" className="text-sm transition-colors duration-200 hover:text-white" style={{ color: "var(--text-muted)" }}>
-                  AI hlasový asistent
-                </a>
-              </li>
-              <li>
-                <a href="/telefonicky-rezervacny-system" className="text-sm transition-colors duration-200 hover:text-white" style={{ color: "var(--text-muted)" }}>
-                  Telefonický rezervačný systém
-                </a>
-              </li>
-              <li>
-                <a href="/rezervacny-system-pre-sportoviska" className="text-sm transition-colors duration-200 hover:text-white" style={{ color: "var(--text-muted)" }}>
-                  Rezervačný systém pre športoviská
-                </a>
-              </li>
-              <li>
-                <a href="/rezervacny-system-pre-salony" className="text-sm transition-colors duration-200 hover:text-white" style={{ color: "var(--text-muted)" }}>
-                  Rezervačný systém pre salóny
-                </a>
-              </li>
-              <li>
-                <a href="/porovnanie-rezervacnych-systemov" className="text-sm transition-colors duration-200 hover:text-white" style={{ color: "var(--text-muted)" }}>
-                  Porovnanie rezervačných systémov
-                </a>
-              </li>
-              <li>
-                <a href="/ai-hlasovy-asistent-pre-kliniky" className="text-sm transition-colors duration-200 hover:text-white" style={{ color: "var(--text-muted)" }}>
-                  AI asistent pre kliniky
-                </a>
-              </li>
-              <li>
-                <a href="/virtualna-recepcna-pre-zubara" className="text-sm transition-colors duration-200 hover:text-white" style={{ color: "var(--text-muted)" }}>
-                  Virtuálna recepčná pre zubára
-                </a>
-              </li>
-              {t.footer.companyLinks.map((item, i) => (
-                <li key={item}>
-                  <a href={companyHrefs[i]} className="text-sm transition-colors duration-200 hover:text-white"
-                    style={{ color: "var(--text-muted)" }}>{item}</a>
+          {/* Multi-column Links */}
+          <div className="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-8 lg:gap-10">
+            {/* Column 1: Product / Solutions */}
+            <div>
+              <div className="text-xs font-semibold uppercase tracking-widest text-white mb-4">
+                {t.footer.product}
+              </div>
+              <ul className="flex flex-col gap-3">
+                <li>
+                  <a href="/ai-hlasovy-asistent" className="text-sm transition-colors duration-200 hover:text-white" style={{ color: "var(--text-muted)" }}>
+                    AI hlasový asistent
+                  </a>
                 </li>
-              ))}
-            </ul>
+                <li>
+                  <a href="/telefonicky-rezervacny-system" className="text-sm transition-colors duration-200 hover:text-white" style={{ color: "var(--text-muted)" }}>
+                    Telefonický rezervačný systém
+                  </a>
+                </li>
+                <li>
+                  <a href="/porovnanie-rezervacnych-systemov" className="text-sm transition-colors duration-200 hover:text-white" style={{ color: "var(--text-muted)" }}>
+                    Porovnanie rezervačných systémov
+                  </a>
+                </li>
+              </ul>
+            </div>
+
+            {/* Column 2: Industries */}
+            <div>
+              <div className="text-xs font-semibold uppercase tracking-widest text-white mb-4">
+                {t.footer.industries}
+              </div>
+              <ul className="flex flex-col gap-3">
+                <li>
+                  <a href="/rezervacny-system-pre-sportoviska" className="text-sm transition-colors duration-200 hover:text-white" style={{ color: "var(--text-muted)" }}>
+                    Rezervačný systém pre športoviská
+                  </a>
+                </li>
+                <li>
+                  <a href="/rezervacny-system-pre-salony" className="text-sm transition-colors duration-200 hover:text-white" style={{ color: "var(--text-muted)" }}>
+                    Rezervačný systém pre salóny
+                  </a>
+                </li>
+                <li>
+                  <a href="/ai-hlasovy-asistent-pre-kliniky" className="text-sm transition-colors duration-200 hover:text-white" style={{ color: "var(--text-muted)" }}>
+                    AI asistent pre kliniky
+                  </a>
+                </li>
+                <li>
+                  <a href="/virtualna-recepcna-pre-zubara" className="text-sm transition-colors duration-200 hover:text-white" style={{ color: "var(--text-muted)" }}>
+                    Virtuálna recepčná pre zubára
+                  </a>
+                </li>
+              </ul>
+            </div>
+
+            {/* Column 3: Company */}
+            <div>
+              <div className="text-xs font-semibold uppercase tracking-widest text-white mb-4">
+                {t.footer.company}
+              </div>
+              <ul className="flex flex-col gap-3">
+                {t.footer.companyLinks.map((item, i) => (
+                  <li key={item}>
+                    <a href={companyHrefs[i]} className="text-sm transition-colors duration-200 hover:text-white"
+                      style={{ color: "var(--text-muted)" }}>{item}</a>
+                  </li>
+                ))}
+              </ul>
+            </div>
           </div>
         </div>
 
         {/* Bottom bar */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-6"
-          style={{ borderTop: "1px solid var(--border)", marginTop: "48px", paddingTop: "32px" }}>
+          style={{ borderTop: "1px solid var(--border)", marginTop: "32px", paddingTop: "28px" }}>
           <p className="text-xs whitespace-nowrap" style={{ color: "var(--text-muted)" }}>
             {t.footer.copyright.replace("2025", String(year))}
           </p>
