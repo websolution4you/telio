@@ -7,8 +7,9 @@ import { Headset, Pause, Phone, Play } from "lucide-react";
 import { trackEvent } from "@/lib/analytics";
 
 const WAVEFORM_BARS = [
-  34, 58, 44, 82, 96, 62, 88, 48, 74, 94, 54, 78, 42, 68,
-  86, 58, 38, 76, 52, 90, 64, 46, 72, 84, 50, 66, 40, 56,
+  24, 38, 52, 34, 68, 86, 54, 94, 64, 42, 78, 98, 62, 84, 48,
+  72, 92, 58, 40, 74, 88, 52, 96, 66, 44, 80, 60, 90, 50, 70,
+  86, 46, 64, 92, 56, 38, 76, 84, 48, 66, 52, 72, 36, 26,
 ];
 
 function formatAudioTime(seconds: number): string {
@@ -126,9 +127,8 @@ export default function Hero() {
 
         {/* Headline */}
         <h1
-          className={`font-semibold transition-all duration-700 delay-100 ${
-            visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"
-          }`}
+          className={`font-semibold transition-all duration-700 delay-100 ${visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"
+            }`}
           style={{
             fontFamily: "var(--font-poppins), sans-serif",
             fontSize: "clamp(2.75rem, 7.4vw, 6rem)",
@@ -144,9 +144,8 @@ export default function Hero() {
 
         {/* Subheadline */}
         <p
-          className={`mx-auto text-center transition-all duration-700 delay-200 ${
-            visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"
-          }`}
+          className={`mx-auto text-center transition-all duration-700 delay-200 ${visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"
+            }`}
           style={{
             maxWidth: "820px",
             fontSize: "clamp(1rem, 1.7vw, 1.18rem)",
@@ -183,156 +182,149 @@ export default function Hero() {
           }}
         />
 
-        {/* Animated Border-Beam Dark Glass Console */}
+        {/* 1. Slimmer, sleeker Recorded Call Glass Player Strip */}
         <div
           className={`relative mx-auto w-full transition-all duration-700 delay-300 ${
             visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-6"
           }`}
-          style={{ maxWidth: "720px" }}
+          style={{ maxWidth: "520px" }}
         >
-          <div className="telio-border-beam-wrap shadow-[0_20px_60px_rgba(0,0,0,0.65),0_0_45px_rgba(0,255,209,0.08)]">
+          <div className="telio-border-beam-wrap shadow-[0_18px_50px_rgba(0,0,0,0.65),0_0_40px_rgba(0,255,209,0.08)]">
             <div
-              className="relative rounded-[19px] p-4 sm:p-5"
+              className="relative rounded-[19px] px-3.5 py-3 sm:px-4 sm:py-3.5"
               style={{
-                background: "rgba(11, 11, 20, 0.94)",
+                background:
+                  "linear-gradient(180deg, rgba(16, 17, 30, 0.95) 0%, rgba(10, 10, 18, 0.96) 100%)",
                 backdropFilter: "blur(20px)",
               }}
             >
-              {/* Top Interactive Controls: Custom Dark Player + Free Test Call CTA */}
-              <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-                <div className="flex items-center gap-3.5 flex-1 min-w-0">
-                  {/* Gradient Play / Pause Button */}
-                  <button
-                    type="button"
-                    onClick={() => void togglePlayback()}
-                    aria-label={
-                      isPlaying
-                        ? lang === "sk"
-                          ? "Pozastaviť ukážku hovoru"
-                          : "Pause sample call"
-                        : lang === "sk"
-                          ? "Prehrať ukážku hovoru"
-                          : "Play sample call"
-                    }
-                    className="w-12 h-12 shrink-0 rounded-xl flex items-center justify-center transition-transform duration-200 hover:scale-105 active:scale-95 cursor-pointer"
-                    style={{
-                      background: "linear-gradient(135deg, #00FFD1 0%, #7B61FF 100%)",
-                      color: "#050508",
-                      boxShadow: "0 0 24px rgba(0, 255, 209, 0.35)",
-                    }}
-                  >
-                    {isPlaying ? (
-                      <Pause className="w-5 h-5 fill-current" />
-                    ) : (
-                      <Play className="w-5 h-5 fill-current ml-0.5" />
-                    )}
-                  </button>
+              {/* Recorded Sample Player Row */}
+              <div className="flex items-center gap-3 sm:gap-3.5">
+                {/* Sleek Circular Gradient Play / Pause Button */}
+                <button
+                  type="button"
+                  onClick={() => void togglePlayback()}
+                  aria-label={
+                    isPlaying
+                      ? lang === "sk"
+                        ? "Pozastaviť ukážku hovoru"
+                        : "Pause sample call"
+                      : lang === "sk"
+                        ? "Prehrať ukážku hovoru"
+                        : "Play sample call"
+                  }
+                  className="relative w-11 h-11 shrink-0 rounded-full flex items-center justify-center transition-all duration-200 hover:scale-105 active:scale-95 cursor-pointer"
+                  style={{
+                    background: "linear-gradient(135deg, #00FFD1 0%, #7B61FF 100%)",
+                    color: "#050508",
+                    boxShadow: isPlaying
+                      ? "0 0 28px rgba(0, 255, 209, 0.55), 0 0 0 4px rgba(0, 255, 209, 0.12)"
+                      : "0 0 20px rgba(0, 255, 209, 0.32), 0 0 0 3px rgba(255, 255, 255, 0.05)",
+                  }}
+                >
+                  {isPlaying ? (
+                    <Pause className="w-4 h-4 fill-current" />
+                  ) : (
+                    <Play className="w-4 h-4 fill-current ml-0.5" />
+                  )}
+                </button>
 
-                  {/* Title, Timer & Interactive Scrubbable Waveform */}
-                  <div className="flex-1 min-w-0 text-left">
-                    <div className="flex items-center justify-between gap-2 mb-2">
-                      <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-white truncate">
-                        <Headset className="w-3.5 h-3.5 shrink-0" style={{ color: "var(--cyan)" }} />
-                        <span className="truncate">
-                          {lang === "sk" ? "Ukážka hovoru s Teliom" : "Sample call with Telio"}
-                        </span>
+                {/* Title, Timer Pill & Fine High-Res Scrubbable Waveform */}
+                <div className="flex-1 min-w-0 text-left">
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <span className="inline-flex items-center gap-1.5 text-xs sm:text-[13px] font-semibold text-white truncate">
+                      <Headset className="w-3.5 h-3.5 shrink-0" style={{ color: "var(--cyan)" }} />
+                      <span className="truncate">
+                        {lang === "sk" ? "Prehrať ukážku hovoru" : "Play sample call"}
                       </span>
-                      <span
-                        className="font-mono text-xs font-semibold shrink-0 tabular-nums"
-                        style={{ color: "var(--cyan)" }}
-                      >
-                        {formatAudioTime(currentTime)} / {formatAudioTime(duration)}
-                      </span>
-                    </div>
-
-                    {/* Click-to-seek animated cyan/purple waveform bars */}
-                    <div
-                      onClick={handleBarSeek}
-                      role="slider"
-                      aria-label={lang === "sk" ? "Priebeh ukážky hovoru" : "Sample call progress"}
-                      aria-valuemin={0}
-                      aria-valuemax={Math.round(duration)}
-                      aria-valuenow={Math.round(currentTime)}
-                      tabIndex={0}
-                      onKeyDown={(e) => {
-                        const audio = audioRef.current;
-                        if (!audio) return;
-                        if (e.key === "ArrowRight") {
-                          audio.currentTime = Math.min(duration, audio.currentTime + 5);
-                        } else if (e.key === "ArrowLeft") {
-                          audio.currentTime = Math.max(0, audio.currentTime - 5);
-                        } else if (e.key === " " || e.key === "Enter") {
-                          e.preventDefault();
-                          void togglePlayback();
-                        }
+                    </span>
+                    <span
+                      className="font-mono text-[11px] font-semibold shrink-0 tabular-nums px-2 py-0.5 rounded-md"
+                      style={{
+                        color: "var(--cyan)",
+                        background: "rgba(0, 255, 209, 0.08)",
+                        border: "1px solid rgba(0, 255, 209, 0.18)",
                       }}
-                      className="flex items-center gap-[3px] h-7 cursor-pointer select-none py-0.5"
                     >
-                      {WAVEFORM_BARS.map((heightPct, idx) => {
-                        const barPos = idx / WAVEFORM_BARS.length;
-                        const isPlayed = currentTime > 0 && barPos <= progressRatio;
-                        const idleColor =
-                          barPos < 0.45
-                            ? "rgba(0, 255, 209, 0.42)"
-                            : barPos < 0.8
-                              ? "rgba(123, 97, 255, 0.42)"
-                              : "rgba(255, 255, 255, 0.2)";
-                        const activeColor =
-                          barPos < 0.5 ? "#00FFD1" : "#9B84FF";
+                      {formatAudioTime(currentTime)} / {formatAudioTime(duration)}
+                    </span>
+                  </div>
 
-                        return (
-                          <span
-                            key={idx}
-                            className="flex-1 rounded-full transition-colors duration-200"
-                            style={{
-                              height: `${Math.max(22, heightPct)}%`,
-                              background: isPlayed ? activeColor : idleColor,
-                              boxShadow: isPlayed
-                                ? "0 0 8px rgba(0, 255, 209, 0.35)"
-                                : "none",
-                              animation: isPlaying
-                                ? `telioEqBounce ${0.44 + (idx % 5) * 0.11}s ease-in-out ${
-                                    (idx % 4) * 0.08
-                                  }s infinite`
-                                : "none",
-                            }}
-                          />
-                        );
-                      })}
-                    </div>
+                  {/* Fine 44-pin click-to-seek soundwave */}
+                  <div
+                    onClick={handleBarSeek}
+                    role="slider"
+                    aria-label={lang === "sk" ? "Priebeh ukážky hovoru" : "Sample call progress"}
+                    aria-valuemin={0}
+                    aria-valuemax={Math.round(duration)}
+                    aria-valuenow={Math.round(currentTime)}
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      const audio = audioRef.current;
+                      if (!audio) return;
+                      if (e.key === "ArrowRight") {
+                        audio.currentTime = Math.min(duration, audio.currentTime + 5);
+                      } else if (e.key === "ArrowLeft") {
+                        audio.currentTime = Math.max(0, audio.currentTime - 5);
+                      } else if (e.key === " " || e.key === "Enter") {
+                        e.preventDefault();
+                        void togglePlayback();
+                      }
+                    }}
+                    className="flex items-center justify-between gap-[2px] sm:gap-[3px] h-6 cursor-pointer select-none"
+                  >
+                    {WAVEFORM_BARS.map((heightPct, idx) => {
+                      const barPos = idx / WAVEFORM_BARS.length;
+                      const isPlayed = currentTime > 0 && barPos <= progressRatio;
+                      const idleColor =
+                        barPos < 0.48
+                          ? "rgba(0, 255, 209, 0.38)"
+                          : barPos < 0.82
+                            ? "rgba(123, 97, 255, 0.38)"
+                            : "rgba(255, 255, 255, 0.18)";
+                      const activeColor =
+                        barPos < 0.52 ? "#00FFD1" : "#a78bfa";
+
+                      return (
+                        <span
+                          key={idx}
+                          className="flex-1 max-w-[3px] rounded-full transition-colors duration-150"
+                          style={{
+                            height: `${Math.max(20, heightPct)}%`,
+                            background: isPlayed ? activeColor : idleColor,
+                            boxShadow: isPlayed
+                              ? "0 0 8px rgba(0, 255, 209, 0.4)"
+                              : "none",
+                            animation: isPlaying
+                              ? `telioEqBounce ${0.42 + (idx % 5) * 0.1}s ease-in-out ${
+                                  (idx % 4) * 0.07
+                                }s infinite`
+                              : "none",
+                          }}
+                        />
+                      );
+                    })}
                   </div>
                 </div>
-
-                {/* Primary Live Call CTA Button */}
-                <DemoCallButton
-                  variant="console"
-                  businessType="taxi"
-                  backendUrl="https://hlasovyasistent-652999054235.europe-west3.run.app"
-                  customLabel={
-                    lang === "sk" ? "Skúšobný hovor zdarma" : "Free Test Call"
-                  }
-                  color="#7B61FF"
-                  icon={<Phone className="w-4 h-4 relative z-10 shrink-0" />}
-                />
               </div>
 
-              {/* Separated Bottom Live Activity Strip — zero overlap with waveform */}
+              {/* Compact Bottom Live Activity Strip */}
               <div
-                className="mt-4 pt-3 flex items-center justify-between gap-3 text-xs"
-                style={{ borderTop: "1px solid rgba(255, 255, 255, 0.08)" }}
+                className="mt-2.5 pt-2 flex items-center justify-between gap-2.5 text-[11px]"
+                style={{ borderTop: "1px solid rgba(255, 255, 255, 0.07)" }}
               >
-                <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex items-center gap-2 min-w-0">
                   <span
-                    className="w-2 h-2 rounded-full shrink-0 animate-pulse-glow"
+                    className="w-1.5 h-1.5 rounded-full shrink-0 animate-pulse-glow"
                     style={{ background: "var(--cyan)" }}
                   />
                   <span
-                    className="font-mono text-[11px] tracking-wider shrink-0"
+                    className="font-mono text-[10px] tracking-wider shrink-0"
                     style={{ color: "var(--text-muted)" }}
                   >
                     {t.hero.live}
                   </span>
-                  <span className="text-white/20 shrink-0">|</span>
+                  <span className="text-white/15 shrink-0">|</span>
                   <div
                     key={activeEvent}
                     className="flex items-center gap-1.5 min-w-0 truncate"
@@ -352,7 +344,7 @@ export default function Hero() {
                 </div>
                 <span
                   key={`time-${activeEvent}`}
-                  className="text-[11px] shrink-0 tabular-nums"
+                  className="text-[10.5px] shrink-0 tabular-nums"
                   style={{
                     color: "var(--text-muted)",
                     animation: "fadeInUp 0.38s ease",
@@ -363,9 +355,26 @@ export default function Hero() {
               </div>
             </div>
           </div>
+        </div>
 
+        {/* 2. Separated Standalone Free Test Call Button Below */}
+        <div
+          className={`mt-7 sm:mt-8 flex flex-col items-center justify-center transition-all duration-700 delay-500 ${
+            visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-6"
+          }`}
+        >
+          <DemoCallButton
+            variant="console"
+            businessType="taxi"
+            backendUrl="https://hlasovyasistent-652999054235.europe-west3.run.app"
+            customLabel={
+              lang === "sk" ? "Skúšobný hovor zdarma" : "Free Test Call"
+            }
+            color="#7B61FF"
+            icon={<Phone className="w-4 h-4 relative z-10 shrink-0" />}
+          />
           <p
-            className="mt-3.5 text-xs font-medium text-center"
+            className="mt-3 text-xs font-medium text-center px-2"
             style={{ color: "var(--text-muted)", opacity: 0.85 }}
           >
             {lang === "sk"

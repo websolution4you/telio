@@ -193,18 +193,19 @@ export default function DemoCallButton({
 
     if (variant === "console") {
         return (
-            <div className="flex flex-col items-center sm:items-end w-full sm:w-auto shrink-0">
+            <div className="flex flex-col items-center w-full">
                 {status === "idle" || status === "error" ? (
                     <button
                         type="button"
                         onClick={handleStartCall}
-                        className="relative overflow-hidden group w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3.5 text-xs sm:text-sm font-bold text-white transition-all duration-200 hover:scale-[1.02] active:scale-[0.98] cursor-pointer"
+                        className="relative overflow-hidden group w-full max-w-[290px] sm:w-auto sm:min-w-[270px] inline-flex items-center justify-center gap-2.5 rounded-2xl px-7 py-3.5 sm:px-8 sm:py-4 text-sm sm:text-[15px] font-bold text-white transition-all duration-200 hover:scale-[1.02] hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer"
                         style={{
-                            background: `linear-gradient(135deg, ${color}, #5f43f5)`,
-                            boxShadow: "0 0 24px rgba(123, 97, 255, 0.42)",
+                            background: `linear-gradient(135deg, ${color} 0%, #5b3df5 100%)`,
+                            boxShadow:
+                                "0 10px 32px rgba(123, 97, 255, 0.42), 0 0 0 1px rgba(255, 255, 255, 0.14) inset, 0 1px 0 rgba(255, 255, 255, 0.28) inset",
                         }}
                     >
-                        <div className="absolute inset-0 bg-white/15 translate-y-full group-hover:translate-y-0 transition-transform duration-300 ease-out" />
+                        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-700 ease-out" />
                         {icon || <Phone className="w-4 h-4 relative z-10 shrink-0" />}
                         <span className="relative z-10 whitespace-nowrap">{label}</span>
                     </button>
@@ -212,7 +213,7 @@ export default function DemoCallButton({
                     <button
                         type="button"
                         disabled
-                        className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3.5 text-xs sm:text-sm font-bold text-white/90 opacity-85 cursor-not-allowed"
+                        className="w-full max-w-[290px] sm:w-auto sm:min-w-[270px] inline-flex items-center justify-center gap-2.5 rounded-2xl px-7 py-3.5 sm:px-8 sm:py-4 text-sm sm:text-[15px] font-bold text-white/90 opacity-85 cursor-not-allowed"
                         style={{ background: color }}
                     >
                         <Loader2 className="w-4 h-4 animate-spin shrink-0" />
@@ -222,10 +223,10 @@ export default function DemoCallButton({
                     <button
                         type="button"
                         onClick={handleEndCall}
-                        className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3.5 text-xs sm:text-sm font-bold text-white shadow-lg transition-all active:scale-[0.98] cursor-pointer"
+                        className="w-full max-w-[290px] sm:w-auto sm:min-w-[270px] inline-flex items-center justify-center gap-2.5 rounded-2xl px-7 py-3.5 sm:px-8 sm:py-4 text-sm sm:text-[15px] font-bold text-white shadow-lg transition-all active:scale-[0.98] cursor-pointer"
                         style={{
                             backgroundColor: "#ef4444",
-                            boxShadow: "0 0 24px rgba(239, 68, 68, 0.4)",
+                            boxShadow: "0 10px 28px rgba(239, 68, 68, 0.42)",
                         }}
                     >
                         <PhoneOff className="w-4 h-4 shrink-0" />
@@ -235,7 +236,7 @@ export default function DemoCallButton({
                 )}
 
                 {status === "error" && (
-                    <p className="text-red-400 text-xs mt-1.5 text-center sm:text-right max-w-xs">{errorMsg}</p>
+                    <p className="text-red-400 text-xs mt-2 text-center max-w-xs">{errorMsg}</p>
                 )}
             </div>
         );
